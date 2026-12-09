@@ -226,7 +226,7 @@ def test_scale(page: Page):
     expect(page.get_by_text("SCI").filter(visible=True).first).to_be_visible()
     # --------------------- #
 
-    assert viewer.get_stretch() == 'linear'
+    assert viewer.get_stretch() == 'log'
     for scale in ['Log', 'Square Root', 'ASINH']:
         # change it from the UI
         page.get_by_title("Scale / Stretch").click()
