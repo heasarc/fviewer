@@ -336,7 +336,7 @@ function App() {
 
     return (
         // 1. App Layout: Full height, flex column, hide overflow
-        <div className="vh-100 d-flex flex-column overflow-hidden" style={{ backgroundColor: 'var(--fv-bg)', color: 'var(--fv-text)' }}>
+        <div className="h-100 d-flex flex-column overflow-hidden" style={{ backgroundColor: 'var(--fv-bg)', color: 'var(--fv-text)' }}>
             
             {/* Hidden File Input */}
             <input type="file" ref={fileInputRef} style={{ display: 'none' }} onChange={handleFileUpload} />
@@ -422,7 +422,7 @@ function App() {
                             <li className="nav-item dropdown">
                                 <button className="btn menubar-btn text-start w-100 px-3 py-2 py-md-0" style={{ fontSize: '0.85rem', height: '36px' }} data-bs-toggle="dropdown">About</button>
                                 <ul className="dropdown-menu fv-dropdown-menu shadow position-absolute">
-                                    <li><span className="dropdown-item fv-dropdown-item">FViewer Version: 0.4.3</span></li>
+                                    <li><span className="dropdown-item fv-dropdown-item">FViewer Version: 0.4.5</span></li>
                                 </ul>
                             </li>
 
@@ -463,7 +463,7 @@ function App() {
                 <div className="d-flex flex-row flex-grow-1 overflow-hidden" style={{ backgroundColor: 'var(--fv-bg)' }}>
                     
                     {/* Center: Image or Table Viewer */}
-                    <div className="flex-grow-1 overflow-hidden p-3 d-flex flex-column">
+                    <div className="flex-grow-1 overflow-auto p-3 d-flex flex-column">
                         {activeHdu === null && activeDataType === 'fits' && !imageData && !tableInfo && (
                             <section
                                 className={`flex-grow-1 d-flex align-items-center justify-content-center rounded border ${isFileDragOver ? 'border-info' : ''}`}
@@ -511,7 +511,7 @@ function App() {
                             </section>
                         )}
                         {(activeHdu !== null || activeDataType === 'votable') && (
-                            <div className="fade-in d-flex flex-column flex-grow-1 gap-3 overflow-hidden">
+                            <div className="fade-in d-flex flex-column flex-grow-1 gap-3 overflow-auto">
                                 
                                 {hduList.find(h => h.index === activeHdu)?.type === 'empty' && (
                                     <div className="alert border bg-dark text-white d-flex align-items-center" style={{ borderColor: 'var(--fv-border)' }}>

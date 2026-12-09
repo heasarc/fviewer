@@ -179,7 +179,7 @@ const PlotterSidebar = () => {
                     </div>
 
                     {/* Plot Controls based on active HDU type */}
-                    <div className="flex-grow-1 d-flex flex-column">
+                    <div className="flex-grow-1 d-flex flex-column overflow-auto">
                         {tableInfo ? (
                             // TABLE PLOTTING UI
                             <>

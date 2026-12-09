@@ -16,6 +16,11 @@
   --bs-border-color: var(--fv-border);
 }
 
+html, body, #root {
+  height: 100%;
+  margin: 0;
+}
+
 body {
   background-color: var(--fv-bg);
   color: var(--fv-text);
