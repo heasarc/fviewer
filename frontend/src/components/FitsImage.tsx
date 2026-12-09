@@ -39,7 +39,7 @@ export const FitsImage: React.FC<FitsImageProps> = ({
     }) => {
 
     const { 
-        colormap, stretch, fitsWorker, voWorker, regions, setRegions,
+        colormap, stretch, invertColormap, fitsWorker, voWorker, regions, setRegions,
         activeDataType, tableInfo,
         setActiveRegionPixels, isPlotterOpen,
         zoom, setZoom, pan, setPan, flipX, flipY, rotation,
@@ -172,7 +172,7 @@ export const FitsImage: React.FC<FitsImageProps> = ({
         if (!ctx || width === 0 || height === 0) return;
         const imgData = ctx.createImageData(width, height);
         const range = max - min;
-        const lut = getColormapLUT(colormap);
+        const lut = getColormapLUT(colormap, invertColormap);
 
         for (let i = 0; i < displayData.length; i++) {
             const x = i % width;
@@ -190,7 +190,7 @@ export const FitsImage: React.FC<FitsImageProps> = ({
             imgData.data[idx+3] = 255; // Alpha
         }
         ctx.putImageData(imgData, 0, 0);
-    }, [displayData, width, height, colormap, stretch, min, max]);
+    }, [displayData, width, height, colormap, stretch, invertColormap, min, max]);
 
     /**
      * Native Wheel Handler
@@ -498,7 +498,7 @@ export const FitsImage: React.FC<FitsImageProps> = ({
             <div 
                 ref={viewportRef}
                 className="flex-grow-1 position-relative overflow-hidden d-flex justify-content-center align-items-center" 
-                style={{ backgroundColor: '#000', cursor: drawMode === 'pan' ? (isDragging ? 'grabbing' : 'grab') : 'crosshair' }}
+                style={{ backgroundColor: invertColormap ? '#fff' : '#000', cursor: drawMode === 'pan' ? (isDragging ? 'grabbing' : 'grab') : 'crosshair' }}
                 onMouseDown={handleMouseDown} onMouseMove={handleMouseMove}
                 onMouseUp={handleMouseUpOrLeave} onMouseLeave={handleMouseUpOrLeave}
             >

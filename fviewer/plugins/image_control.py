@@ -21,3 +21,11 @@ class ImageControlMixin:
     def set_stretch(self, stretch: str) -> Dict[str, Any]:
         """Sets the stretch algorithm for the image viewer."""
         return self._send("set_stretch", stretch=stretch)
+
+    def set_invert(self, invert: bool) -> Dict[str, Any]:
+        """Set the colormap inversion state."""
+        return self._send("set_invert", invert=invert)
+
+    def get_invert(self) -> Dict[str, Any]:
+        """Get the current colormap inversion state."""
+        return self._send("get_invert")

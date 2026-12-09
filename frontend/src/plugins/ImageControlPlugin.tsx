@@ -5,7 +5,7 @@ import { pluginManager } from '../core/PluginManager';
 import { commandRegistry } from '../core/CommandRegistry';
 
 const ImageControlPluginComponent = () => {
-        const { colormap, setColormap, stretch, setStretch } = useCore();
+    const { colormap, setColormap, stretch, setStretch, invertColormap, setInvertColormap } = useCore();
 
     // 1. Register API Commands
     useEffect(() => {
@@ -22,14 +22,21 @@ const ImageControlPluginComponent = () => {
             ack(command, sendReply);
         });
         commandRegistry.register('get_stretch', async (command, sendReply) => replyData(command, sendReply, { stretch }));
+        commandRegistry.register('set_invert', async (command, sendReply) => {
+            if (typeof command.invert === 'boolean') setInvertColormap(command.invert);
+            ack(command, sendReply);
+        });
+        commandRegistry.register('get_invert', async (command, sendReply) => replyData(command, sendReply, { invert: invertColormap }));
 
         return () => {
             commandRegistry.unregister('set_colormap');
             commandRegistry.unregister('get_colormap');
             commandRegistry.unregister('set_stretch');
             commandRegistry.unregister('get_stretch');
+            commandRegistry.unregister('set_invert');
+            commandRegistry.unregister('get_invert');
         };
-    }, [colormap, setColormap, stretch, setStretch]);
+    }, [colormap, setColormap, stretch, setStretch, invertColormap, setInvertColormap]);
 
     // 2. Return the UI for the FitsImage Toolbar!
     return (
@@ -44,6 +51,8 @@ const ImageControlPluginComponent = () => {
                     <li><button className="dropdown-item fv-dropdown-item" onClick={() => setColormap('heat')}><span style={{ width: '16px' }}>{colormap === 'heat' && <i className="bi bi-check2"></i>}</span> Heat</button></li>
                     <li><button className="dropdown-item fv-dropdown-item" onClick={() => setColormap('cool')}><span style={{ width: '16px' }}>{colormap === 'cool' && <i className="bi bi-check2"></i>}</span> Cool</button></li>
                     <li><button className="dropdown-item fv-dropdown-item" onClick={() => setColormap('plasma')}><span style={{ width: '16px' }}>{colormap === 'plasma' && <i className="bi bi-check2"></i>}</span> Plasma</button></li>
+                    <li><hr className="dropdown-divider border-secondary my-1" /></li>
+                    <li><button className="dropdown-item fv-dropdown-item" onClick={() => setInvertColormap(!invertColormap)}><span style={{ width: '16px' }}>{invertColormap && <i className="bi bi-check2"></i>}</span> Invert</button></li>
                 </ul>
             </div>
 

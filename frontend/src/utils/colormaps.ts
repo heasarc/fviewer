@@ -1,7 +1,7 @@
 // # Copyright 2026, University of Maryland, All Rights Reserved
 
 // Generates a 256-value RGB Lookup Table (LUT)
-export function getColormapLUT(name: string): Uint8Array {
+export function getColormapLUT(name: string, invert: boolean = false): Uint8Array {
     const lut = new Uint8Array(256 * 3);
 
     for (let i = 0; i < 256; i++) {
@@ -37,6 +37,18 @@ export function getColormapLUT(name: string): Uint8Array {
         lut[i * 3] = Math.floor(r * 255);
         lut[i * 3 + 1] = Math.floor(g * 255);
         lut[i * 3 + 2] = Math.floor(b * 255);
+    }
+
+    if (invert) {
+        // Reverse the 256-entry RGB LUT
+        for (let i = 0; i < 128; i++) {
+            const j = 255 - i;
+            for (let c = 0; c < 3; c++) {
+                const tmp = lut[i * 3 + c];
+                lut[i * 3 + c] = lut[j * 3 + c];
+                lut[j * 3 + c] = tmp;
+            }
+        }
     }
 
     return lut;
