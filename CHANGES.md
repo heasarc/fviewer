@@ -1,3 +1,10 @@
+# 0.4.5
+  - Add light/dark theme support.
+  - Add colormap inversion.
+  - Move version info from About menu to File menu.
+  - Disable Reset View when no image is displayed.
+  - Fix hidden overflow in the plotting panel.
+  - Security updates to frontend dependencies.
 # 0.4.4
   - Add --version (-v) to the command line interface.
   - Enhancements:
