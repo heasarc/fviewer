@@ -20,6 +20,7 @@ import { initHDUExplorerPlugin } from './plugins/HDUExplorerPlugin';
 import { initDataCubePlugin } from './plugins/DataCubePlugin';
 import { initTAPQueryPlugin } from './plugins/TAPQueryPlugin';
 import { initChecksumPlugin } from './plugins/ChecksumPlugin';
+import { initThemePlugin } from './plugins/ThemePlugin';
 
 initPlotterPlugin();
 initHeaderEditorPlugin();
@@ -32,6 +33,7 @@ initHDUExplorerPlugin();
 initDataCubePlugin();
 initTAPQueryPlugin();
 initChecksumPlugin();
+initThemePlugin();
 
 createRoot(document.getElementById('root') as HTMLElement).render(
     <React.StrictMode>

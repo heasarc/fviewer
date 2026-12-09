@@ -1,5 +1,5 @@
 // src/core/FViewerContext.tsx
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import type {ReactNode} from 'react';
 import { useFits } from '../hooks/useFits';
 import { useVOTable } from '../hooks/useVOTable';
@@ -15,6 +15,8 @@ export type FeedbackMessage = {
 
 // Define what our context exposes to the app and plugins
 interface CoreContextType {
+    theme: 'dark' | 'light';
+    setTheme: React.Dispatch<React.SetStateAction<'dark' | 'light'>>;
     fitsWorker: ReturnType<typeof useFits>;
     voWorker: ReturnType<typeof useVOTable>;
     fileName: string;
@@ -50,6 +52,8 @@ interface CoreContextType {
     setColormap: React.Dispatch<React.SetStateAction<string>>;
     stretch: string;
     setStretch: React.Dispatch<React.SetStateAction<string>>;
+    invertColormap: boolean;
+    setInvertColormap: React.Dispatch<React.SetStateAction<boolean>>;
     zoom: number | null;
     setZoom: React.Dispatch<React.SetStateAction<number | null>>;
     pan: { x: number, y: number };
@@ -95,6 +99,7 @@ export const FViewerProvider = ({ children }: { children: ReactNode }) => {
     const voWorker = useVOTable();
 
     // 2. Lift the core state here
+    const [theme, setTheme] = useState<'dark' | 'light'>(() => (localStorage.getItem('fviewer-theme') as 'dark' | 'light') || 'dark');
     const [activeDataType, setActiveDataType] = useState<'fits' | 'votable'>('fits');
     const [fileName, setFileName] = useState("No file loaded");
     const [hduList, setHduList] = useState<any[]>([]);
@@ -117,7 +122,8 @@ export const FViewerProvider = ({ children }: { children: ReactNode }) => {
 
     // Image control
     const [colormap, setColormap] = useState('gray');
-    const [stretch, setStretch] = useState('linear');
+    const [stretch, setStretch] = useState('log');
+    const [invertColormap, setInvertColormap] = useState(false);
     const [zoom, setZoom] = useState<number | null>(1);
     const [pan, setPan] = useState({ x: 0, y: 0 });
     const [flipX, setFlipX] = useState(false);
@@ -132,6 +138,11 @@ export const FViewerProvider = ({ children }: { children: ReactNode }) => {
 
     // Initialize the Feedback state here
     const [feedback, setFeedback] = useState<FeedbackMessage | null>(null);
+
+    useEffect(() => {
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('fviewer-theme', theme);
+    }, [theme]);
 
     // More about regions
     const {
@@ -229,6 +240,7 @@ export const FViewerProvider = ({ children }: { children: ReactNode }) => {
     };
 
     const value = {
+        theme, setTheme,
         fitsWorker, voWorker,
         activeDataType, setActiveDataType,
         fileName, setFileName,
@@ -246,6 +258,7 @@ export const FViewerProvider = ({ children }: { children: ReactNode }) => {
         serverModalMode, setServerModalMode,
         colormap, setColormap,
         stretch, setStretch,
+        invertColormap, setInvertColormap,
         zoom, setZoom,
         pan, setPan,
         flipX, setFlipX,
