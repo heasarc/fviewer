@@ -1,15 +1,17 @@
 
 # The FViewer Workspace
 
-FViewer is designed to feel like a modern, dark-themed desktop application right in your browser.
+FViewer is designed to feel like a modern desktop application right in your browser, with both dark and light themes.
 It keeps your tools organized and your screen uncluttered, so the focus remains entirely on your data. 
+
+You can switch between **dark** and **light** themes from the **View** menu. Your choice is saved and remembered across sessions.
 
 Here is a quick tour of the main workspace and how to use it.
 
 ## 1. The General Layout
 When you open a file, the screen is divided into a few key areas:
 
--   **The Top Menubar:** Your main controls for opening files, changing view settings, header editing, saving files, and searching catalogs.
+-   **The Top Menubar:** Your main controls for opening files, changing view settings, header editing, saving files, and searching catalogs. The current FViewer version is shown at the bottom of the **File** menu.
 -   **The Left Sidebar (HDU Explorer):** Shows the contents of your current file.
 -   **The Center Workspace:** The main area where your images and tables are displayed.
 -   **The Right Sidebar (Plotter):** A collapsible panel for making quick graphs of your data.
@@ -36,8 +38,8 @@ A single FITS file often contains multiple pieces of data—such as a primary im
 ## 3. The Center Workspace: Images
 When viewing an image, FViewer uses your computer's graphics hardware to keep things fast and smooth, even for large files.
 
--   **Moving Around:** Click and drag to pan across the image. Use your mouse wheel or trackpad to zoom in and out.
--   **Adjusting Colors:** Astronomical images often contain faint details hidden in the dark background. Use the menubar tools to change the **Colormap** (e.g., Gray, Heat, Plasma) and the **Stretch** (Linear, Log, Sqrt, Asinh) to reveal these details.
+-   **Moving Around:** Click and drag to pan across the image. Use your mouse wheel or trackpad to zoom in and out. Use **View > Reset View** to return to the default zoom and position (this option is only available when an image is displayed).
+-   **Adjusting Colors:** Astronomical images often contain faint details hidden in the dark background. Use the menubar tools to change the **Colormap** (e.g., Gray, Heat, Plasma) and the **Stretch** (Linear, Log, Sqrt, Asinh) to reveal these details. You can also **invert** any colormap to reverse its color direction.
 -   **Coordinates (WCS):** As you move your mouse over the image, look at the bottom status bar. If your FITS file has coordinate information, FViewer will display the Right Ascension (RA) and Declination (Dec) of your cursor in real-time.
 -   **Data Cubes:** If you open a multi-dimensional image (like a data cube with multiple color bands or velocity slices), a slider will automatically appear, allowing you to scrub through the different layers.
 
