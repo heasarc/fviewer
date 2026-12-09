@@ -30,7 +30,7 @@ frontend/                   # React/TypeScript frontend
   src/
     main.tsx                # Entry point — imports and inits all plugins before React renders
     App.tsx                 # Layout shell with ExtensionSlots — no business logic here
-    theme.css               # Dark compact theme using CSS variables (--fv-bg, --fv-panel, etc.)
+    theme.css               # Dark/light theme using CSS variables (--fv-bg, --fv-panel, etc.)
     core/
       FViewerContext.tsx     # Global React context — all shared state lives here
       CommandRegistry.tsx    # Decoupled WebSocket command routing (register/unregister/execute)
