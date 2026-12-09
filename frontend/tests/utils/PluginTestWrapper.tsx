@@ -34,6 +34,7 @@ export const createMockContext = (overrides = {}) => {
         selectedCatalogRow: null, setSelectedCatalogRow: vi.fn(),
         
         // App State
+        theme: 'dark' as 'dark' | 'light', setTheme: vi.fn(),
         activeDataType: 'fits' as 'fits' | 'votable', setActiveDataType: vi.fn(), // <--- NEW
         fileName: 'data/test_im.fits', setFileName: vi.fn(),
         hduList: [], setHduList: vi.fn(),
@@ -54,7 +55,8 @@ export const createMockContext = (overrides = {}) => {
         
         // Image Control
         colormap: 'gray', setColormap: vi.fn(),
-        stretch: 'linear', setStretch: vi.fn(),
+        stretch: 'log', setStretch: vi.fn(),
+        invertColormap: false, setInvertColormap: vi.fn(),
         zoom: 1, setZoom: vi.fn(),
         pan: {x:0, y:0}, setPan: vi.fn(),
         flipX: false, setFlipX: vi.fn(),

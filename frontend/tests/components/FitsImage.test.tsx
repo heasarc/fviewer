@@ -35,7 +35,7 @@ const at = (ix: number, iy: number, w = 2, h = 2) => ({ clientX: 50 + ix - w / 2
 
 describe('FitsImage canvas painting', () => {
     it('paints gray linear with Y flipped', () => {
-        const { container } = mount();
+        const { container } = mount({ stretch: 'linear' });
         // data[0]=0 is bottom-left => canvas index 2
         expect(pixels(container)).toEqual([255 * 2 / 3, 255, 0, 255 / 3].map(v => expect.closeTo(v, -1)));
     });
@@ -46,7 +46,7 @@ describe('FitsImage canvas painting', () => {
         const heat = mount({ colormap: 'heat' }).container;
         expect(pixels(heat)).not.toEqual(gray);
         cleanup();
-        const lin = pixels(mount({}, { data: new Float32Array([0, 1, 2, 4]) }).container);
+        const lin = pixels(mount({ stretch: 'linear' }, { data: new Float32Array([0, 1, 2, 4]) }).container);
         cleanup();
         const log = pixels(mount({ stretch: 'log' }, { data: new Float32Array([0, 1, 2, 4]) }).container);
         expect(log).not.toEqual(lin);
