@@ -38,7 +38,7 @@ def main():
         with open(app_file, "r") as f:
             app_content = f.read()
         updated_content = re.sub(
-            r"(FViewer Version:\s*)[\d\.]+",
+            r"(FViewer v)[\d\.]+",
             rf"\g<1>{py_version}",
             app_content
         )

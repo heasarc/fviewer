@@ -9,6 +9,7 @@
   --fv-accent: #7ec8e3;
   --fv-text: #c8cfe8;
   --fv-text-bright: #ffffff;
+  --fv-text-muted: #6c757d;
   --fv-scrollbar-hover: #484e70;
   --fv-dropdown-shadow: 0 4px 12px rgba(0,0,0,0.5);
 
@@ -25,6 +26,7 @@
   --fv-accent: #7ec8e3;
   --fv-text: #c8cfe8;
   --fv-text-bright: #ffffff;
+  --fv-text-muted: #6c757d;
   --fv-scrollbar-hover: #484e70;
   --fv-dropdown-shadow: 0 4px 12px rgba(0,0,0,0.5);
 
@@ -41,6 +43,7 @@
   --fv-accent: #2a9fd6;
   --fv-text: #2c3e50;
   --fv-text-bright: #1a1a2e;
+  --fv-text-muted: #8895a7;
   --fv-scrollbar-hover: #aeb4c2;
   --fv-dropdown-shadow: 0 4px 12px rgba(0,0,0,0.12);
 
@@ -199,6 +202,14 @@ body {
 /* Dim the Bootstrap icons inside the disabled buttons */
 .fv-dropdown-item:disabled i {
     opacity: 0.5;
+}
+
+/* Version label in the File menu */
+.fv-dropdown-version {
+    font-size: 0.8rem;
+    color: var(--fv-text-muted) !important;
+    cursor: default;
+    pointer-events: none;
 }
 
 .menubar-btn {
