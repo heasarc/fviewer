@@ -47,7 +47,7 @@ const MobileHDUMenu = () => {
                                     </span>
                                 )}    
                             </span>
-                            <span className="badge border border-secondary text-secondary bg-dark ms-2" style={{ fontSize: '0.6rem' }}>{hdu.type.toUpperCase()}</span>
+                            <span className="badge border ms-2" style={{ fontSize: '0.6rem', backgroundColor: 'var(--fv-bg)', color: 'var(--fv-text)', borderColor: 'var(--fv-border)' }}>{hdu.type.toUpperCase()}</span>
                         </button>
                     </li>
                 ))}
@@ -95,8 +95,8 @@ const HDUSidebarPanel = () => {
                                 )}
                             </span>
                             <span
-                                className="badge border border-secondary text-secondary bg-dark"
-                                style={{ fontSize: '0.65rem', fontWeight: 'normal' }}
+                                className="badge border"
+                                style={{ fontSize: '0.65rem', fontWeight: 'normal', backgroundColor: 'var(--fv-bg)', color: 'var(--fv-text)', borderColor: 'var(--fv-border)' }}
                                 title={hdu.compression ? `Tile compressed (${hdu.compression})` : undefined}
                             >
                                 {hdu.type.toUpperCase()}{hdu.compression ? '*' : ''}

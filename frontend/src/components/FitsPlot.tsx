@@ -230,9 +230,11 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
 
         if (finalX.length === 0) return;
 
-        // --- DARK THEME STYLING ---
-        const textColor = '#c8cfe8'; 
-        const gridColor = '#3a3f60'; 
+        // Read theme colors from CSS variables so the plot adapts to light/dark
+        const computedStyle = getComputedStyle(document.documentElement);
+        const textColor = computedStyle.getPropertyValue('--fv-text').trim() || '#c8cfe8';
+        const gridColor = computedStyle.getPropertyValue('--fv-border').trim() || '#3a3f60';
+        const bgColor = computedStyle.getPropertyValue('--fv-bg').trim() || '#1c1f2e';
 
         const isMassive = finalX.length > 10000;
 
@@ -243,7 +245,7 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
             {
                 label: actualYLabel, 
                 stroke: pointColor, 
-                fill: 'rgba(126, 200, 227, 0.15)',
+                fill: pointColor + '40',
                 // Use our custom builders for scatter, or uPlot's built-in stepped path for histograms
                 paths: plotType === 'histogram' 
                     ? uPlot.paths.stepped!({ align: 1 }) 
@@ -273,7 +275,13 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
                     distr: logY ? 3 : 1
                 } 
             },
-            series: seriesList
+            series: seriesList,
+            hooks: {
+                init: [(u: uPlot) => {
+                    u.root.style.backgroundColor = bgColor;
+                    u.root.style.color = textColor;
+                }]
+            }
         };
 
         const alignedData: uPlot.AlignedData = [finalX, finalY];

@@ -21,7 +21,7 @@ function App() {
         isPlotterOpen, processFile, regions, setRegions, setIsConnected,
         setCurrentSlice, selectedCatalogRow, setSelectedCatalogRow,
         setZoom, setPan, setFlipX, setFlipY, setRotation,
-        feedback, setFeedback,
+        feedback, setFeedback, theme,
     } = useCore();
 
     // Deconstruct the worker methods we need for this file
@@ -357,7 +357,7 @@ function App() {
             )}
 
             {/* 2. Top Menubar */}
-            <nav className="navbar navbar-expand-md navbar-dark flex-shrink-0 border-bottom px-3 py-0" style={{ minHeight: '36px', backgroundColor: '#13151f', borderColor: 'var(--fv-border)' }}>
+            <nav className={`navbar navbar-expand-md ${theme === 'dark' ? 'navbar-dark' : 'navbar-light'} flex-shrink-0 border-bottom px-3 py-0`} style={{ minHeight: '36px', backgroundColor: 'var(--fv-navbar-bg, var(--fv-bg))', borderColor: 'var(--fv-border)' }}>
                 <div className="container-fluid p-0">
                     
                     {/* Logo */}
@@ -514,13 +514,13 @@ function App() {
                             <div className="fade-in d-flex flex-column flex-grow-1 gap-3 overflow-auto">
                                 
                                 {hduList.find(h => h.index === activeHdu)?.type === 'empty' && (
-                                    <div className="alert border bg-dark text-white d-flex align-items-center" style={{ borderColor: 'var(--fv-border)' }}>
+                                    <div className="alert border d-flex align-items-center" style={{ borderColor: 'var(--fv-border)', backgroundColor: 'var(--fv-panel)', color: 'var(--fv-text-bright)' }}>
                                         <i className="bi bi-info-circle me-2"></i> This HDU contains no data (NAXIS=0).
                                     </div>
                                 )}
 
                                 {hduList.find(h => h.index === activeHdu)?.type === 'groups' && (
-                                    <div className="alert border bg-dark text-white d-flex align-items-center" style={{ borderColor: 'var(--fv-border)' }}>
+                                    <div className="alert border d-flex align-items-center" style={{ borderColor: 'var(--fv-border)', backgroundColor: 'var(--fv-panel)', color: 'var(--fv-text-bright)' }}>
                                         <i className="bi bi-info-circle me-2"></i> Random Groups HDU detected. Viewing is not yet supported for this legacy format.
                                     </div>
                                 )}

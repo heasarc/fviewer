@@ -18,7 +18,7 @@ const TransformPluginComponent = () => {
                 <li><hr className="dropdown-divider border-secondary my-1" /></li>
                 <li className="px-3 py-1">
                     <label className="fv-text-muted mb-1" style={{ fontSize: '0.75rem' }}>Custom Angle (°)</label>
-                    <input type="number" className="form-control form-control-sm border-secondary bg-dark text-white" style={{ appearance: 'textfield' }} value={rotation} onChange={(e) => setRotation(Number(e.target.value) || 0)} step="1"/>
+                    <input type="number" className="form-control form-control-sm" style={{ appearance: 'textfield', backgroundColor: 'var(--fv-panel)', color: 'var(--fv-text-bright)', borderColor: 'var(--fv-border)' }} value={rotation} onChange={(e) => setRotation(Number(e.target.value) || 0)} step="1"/>
                 </li>
             </ul>
         </div>

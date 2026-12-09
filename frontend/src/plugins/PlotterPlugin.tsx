@@ -23,7 +23,7 @@ const PlotterSidebar = () => {
     const { 
         isPlotterOpen, setIsPlotterOpen, activeHdu, activeDataType,
         tableInfo, fitsWorker, voWorker,
-            activeRegionPixels, imageData 
+            activeRegionPixels, imageData, theme 
     } = useCore();
     
     // Move all the plotter-specific state here!
@@ -42,7 +42,9 @@ const PlotterSidebar = () => {
     const fetchedPlotColumns = useRef<Set<string>>(new Set());
     
     const [plotPointSize, setPlotPointSize] = useState<number>(2);
-    const [plotPointColor, setPlotPointColor] = useState<string>('#7ec8e3');
+    const [plotPointColor, setPlotPointColor] = useState<string>(() =>
+        getComputedStyle(document.documentElement).getPropertyValue('--fv-accent').trim() || '#7ec8e3'
+    );
     const [plotSubsetMode, setPlotSubsetMode] = useState<'all' | 'range' | 'random'>('all');
     const [plotSubsetStart, setPlotSubsetStart] = useState<number>(0);
     const [plotSubsetEnd, setPlotSubsetEnd] = useState<number>(10000);
@@ -50,6 +52,10 @@ const PlotterSidebar = () => {
 
     const [plotLogX, setPlotLogX] = useState<boolean>(false);
     const [plotLogY, setPlotLogY] = useState<boolean>(false);
+
+    useEffect(() => {
+        setPlotPointColor(getComputedStyle(document.documentElement).getPropertyValue('--fv-accent').trim() || '#7ec8e3');
+    }, [theme]);
 
     // Fetch full columns ONLY when they are selected AND the plotter is visible
     useEffect(() => {
@@ -173,7 +179,7 @@ const PlotterSidebar = () => {
             >
                 {/* Inner container uses dynamic plotterWidth to stay rigid during animation */}
                 <div style={{ width: `${plotterWidth}px`, minWidth: `${plotterWidth}px`, maxWidth: isNarrowScreen ? 'calc(100vw - 1rem)' : undefined }} className="d-flex flex-column h-100 p-3">
-                    <div className="d-flex align-items-center justify-content-between mb-3 text-white fw-bold border-bottom pb-2" style={{ borderColor: 'var(--fv-border)' }}>
+                    <div className="d-flex align-items-center justify-content-between mb-3 fw-bold border-bottom pb-2" style={{ borderColor: 'var(--fv-border)', color: 'var(--fv-text-bright)' }}>
                         <span><i className="bi bi-graph-up me-2 text-primary"></i> Analysis Plotter</span>
                         <button className="btn-close btn-close-white" style={{ fontSize: '0.7rem' }} onClick={() => setIsPlotterOpen(false)}></button>
                     </div>
@@ -183,28 +189,28 @@ const PlotterSidebar = () => {
                         {tableInfo ? (
                             // TABLE PLOTTING UI
                             <>
-                                <div className="input-group input-group-sm mb-2 shadow-sm">
-                                    <span className="input-group-text border-0 bg-dark text-white"><i className="bi bi-bar-chart"></i></span>
-                                    <select className="form-select border-0 bg-secondary text-white fw-bold" value={plotType} onChange={(e) => setPlotType(e.target.value as 'scatter' | 'histogram')}>
+                                <div className="input-group input-group-sm mb-2 shadow-sm flex-shrink-0">
+                                    <span className="input-group-text border-0" style={{ backgroundColor: 'var(--fv-bg)', color: 'var(--fv-text-bright)' }}><i className="bi bi-bar-chart"></i></span>
+                                    <select className="form-select border-0 fw-bold" style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} value={plotType} onChange={(e) => setPlotType(e.target.value as 'scatter' | 'histogram')}>
                                         <option value="scatter">Scatter Plot</option>
                                         <option value="histogram">1D Histogram</option>
                                     </select>
                                 </div>
 
                                 {/* Axes Selectors (Perfectly aligned 2x2 Grid) */}
-                                <div className="row g-2 mb-3">
+                                <div className="row g-2 mb-3 flex-shrink-0">
                                     {/* Left Column: X and ErrX */}
                                     <div className="col-6">
                                         <div className="input-group input-group-sm shadow-sm mb-2">
-                                            <span className="input-group-text border-0 bg-dark text-white justify-content-center" style={{ width: '65px' }}>X</span>
-                                            <select className="form-select border-0 bg-secondary text-white" value={plotX} onChange={(e) => setPlotX(e.target.value)}>
+                                            <span className="input-group-text border-0 justify-content-center" style={{ width: '65px', backgroundColor: 'var(--fv-bg)', color: 'var(--fv-text-bright)' }}>X</span>
+                                            <select className="form-select border-0" style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} value={plotX} onChange={(e) => setPlotX(e.target.value)}>
                                                 <option value="">-- Select --</option>
                                                 {tableInfo.columns.map((c: any) => <option key={c.name} value={c.name}>{c.name}</option>)}
                                             </select>
                                         </div>
                                         <div className="input-group input-group-sm shadow-sm">
-                                            <span className="input-group-text border-0 bg-dark text-white justify-content-center" style={{ width: '65px' }}><i className="bi bi-plus-minus me-1"></i> ErrX</span>
-                                            <select className="form-select border-0 bg-secondary text-white" value={plotXErr} onChange={(e) => setPlotXErr(e.target.value)} disabled={plotType === 'histogram'}>
+                                            <span className="input-group-text border-0 justify-content-center" style={{ width: '65px', backgroundColor: 'var(--fv-bg)', color: 'var(--fv-text-bright)' }}><i className="bi bi-plus-minus me-1"></i> ErrX</span>
+                                            <select className="form-select border-0" style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} value={plotXErr} onChange={(e) => setPlotXErr(e.target.value)} disabled={plotType === 'histogram'}>
                                                 <option value="">None</option>
                                                 {plotType !== 'histogram' && tableInfo.columns.map((c: any) => <option key={c.name} value={c.name}>{c.name}</option>)}
                                             </select>
@@ -212,15 +218,15 @@ const PlotterSidebar = () => {
                                         {/* Log X Switch */}
                                         <div className="form-check form-switch mt-2">
                                             <input className="form-check-input" type="checkbox" role="switch" id="logXSwitch" checked={plotLogX} onChange={(e) => setPlotLogX(e.target.checked)} />
-                                            <label className="form-check-label text-white" htmlFor="logXSwitch" style={{ fontSize: '0.75rem' }}>Log Scale (X)</label>
+                                            <label className="form-check-label" htmlFor="logXSwitch" style={{ fontSize: '0.75rem', color: 'var(--fv-text-bright)' }}>Log Scale (X)</label>
                                         </div>
                                     </div>
 
                                     {/* Right Column: Y and ErrY */}
                                     <div className="col-6">
                                         <div className="input-group input-group-sm shadow-sm mb-2">
-                                            <span className="input-group-text border-0 bg-dark text-white justify-content-center" style={{ width: '65px' }}>Y</span>
-                                            <select className="form-select border-0 bg-secondary text-white" value={plotY} onChange={(e) => setPlotY(e.target.value)} disabled={plotType === 'histogram'}>
+                                            <span className="input-group-text border-0 justify-content-center" style={{ width: '65px', backgroundColor: 'var(--fv-bg)', color: 'var(--fv-text-bright)' }}>Y</span>
+                                            <select className="form-select border-0" style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} value={plotY} onChange={(e) => setPlotY(e.target.value)} disabled={plotType === 'histogram'}>
                                                 {plotType === 'histogram' ? <option>Counts</option> : (
                                                     <>
                                                         <option value="">-- Select --</option>
@@ -230,8 +236,8 @@ const PlotterSidebar = () => {
                                             </select>
                                         </div>
                                         <div className="input-group input-group-sm shadow-sm">
-                                            <span className="input-group-text border-0 bg-dark text-white justify-content-center" style={{ width: '65px' }}><i className="bi bi-plus-minus me-1"></i> ErrY</span>
-                                            <select className="form-select border-0 bg-secondary text-white" value={plotYErr} onChange={(e) => setPlotYErr(e.target.value)} disabled={plotType === 'histogram'}>
+                                            <span className="input-group-text border-0 justify-content-center" style={{ width: '65px', backgroundColor: 'var(--fv-bg)', color: 'var(--fv-text-bright)' }}><i className="bi bi-plus-minus me-1"></i> ErrY</span>
+                                            <select className="form-select border-0" style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} value={plotYErr} onChange={(e) => setPlotYErr(e.target.value)} disabled={plotType === 'histogram'}>
                                                 <option value="">None</option>
                                                 {plotType !== 'histogram' && tableInfo.columns.map((c: any) => <option key={c.name} value={c.name}>{c.name}</option>)}
                                             </select>
@@ -239,18 +245,19 @@ const PlotterSidebar = () => {
                                         {/* Log Y Switch */}
                                         <div className="form-check form-switch mt-2">
                                             <input className="form-check-input" type="checkbox" role="switch" id="logYSwitch" checked={plotLogY} onChange={(e) => setPlotLogY(e.target.checked)} disabled={plotType === 'histogram' && plotLogY === false /* optional UX tweak */} />
-                                            <label className="form-check-label text-white" htmlFor="logYSwitch" style={{ fontSize: '0.75rem' }}>Log Scale (Y)</label>
+                                            <label className="form-check-label" htmlFor="logYSwitch" style={{ fontSize: '0.75rem', color: 'var(--fv-text-bright)' }}>Log Scale (Y)</label>
                                         </div>
                                     </div>
                                 </div>
                                 {/* Styling Selectors (Size & Color) */}
-                                <div className="row g-2 mb-3">
+                                <div className="row g-2 mb-3 flex-shrink-0">
                                     <div className="col-6">
                                         <div className="input-group input-group-sm shadow-sm">
-                                            <span className="input-group-text border-0 bg-dark text-white justify-content-center" style={{ width: '65px' }}>Size</span>
+                                            <span className="input-group-text border-0 justify-content-center" style={{ width: '65px', backgroundColor: 'var(--fv-bg)', color: 'var(--fv-text-bright)' }}>Size</span>
                                             <input 
                                                 type="number" 
-                                                className="form-control border-0 bg-secondary text-white" 
+                                                className="form-control border-0"
+                                                style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }}
                                                 value={plotPointSize} 
                                                 onChange={(e) => setPlotPointSize(Number(e.target.value))} 
                                                 min="1" max="10" 
@@ -260,10 +267,11 @@ const PlotterSidebar = () => {
                                     </div>
                                     <div className="col-6">
                                         <div className="input-group input-group-sm shadow-sm">
-                                            <span className="input-group-text border-0 bg-dark text-white justify-content-center" style={{ width: '65px' }}>Color</span>
+                                            <span className="input-group-text border-0 justify-content-center" style={{ width: '65px', backgroundColor: 'var(--fv-bg)', color: 'var(--fv-text-bright)' }}>Color</span>
                                             <input 
                                                 type="color" 
-                                                className="form-control form-control-color border-0 bg-secondary w-10 px-1 py-1" 
+                                                className="form-control form-control-color border-0 w-10 px-1 py-1"
+                                                style={{ backgroundColor: 'var(--fv-panel-hover)' }}
                                                 value={plotPointColor} 
                                                 onChange={(e) => setPlotPointColor(e.target.value)} 
                                                 title="Choose point color" 
@@ -273,9 +281,9 @@ const PlotterSidebar = () => {
                                 </div>
 
                                 {/* Data Subset Selectors */}
-                                <div className="input-group input-group-sm shadow-sm mb-2">
-                                    <span className="input-group-text border-0 bg-dark text-white justify-content-center" style={{ width: '65px' }}><i className="bi bi-funnel"></i></span>
-                                    <select className="form-select border-0 bg-secondary text-white fw-bold" value={plotSubsetMode} onChange={(e) => setPlotSubsetMode(e.target.value as 'all' | 'range' | 'random')}>
+                                <div className="input-group input-group-sm shadow-sm mb-2 flex-shrink-0">
+                                    <span className="input-group-text border-0 justify-content-center" style={{ width: '65px', backgroundColor: 'var(--fv-bg)', color: 'var(--fv-text-bright)' }}><i className="bi bi-funnel"></i></span>
+                                    <select className="form-select border-0 fw-bold" style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} value={plotSubsetMode} onChange={(e) => setPlotSubsetMode(e.target.value as 'all' | 'range' | 'random')}>
                                         <option value="all">Plot All Rows</option>
                                         <option value="range">Row Range</option>
                                         <option value="random">Random Sample</option>
@@ -283,11 +291,11 @@ const PlotterSidebar = () => {
                                 </div>
 
                                 {plotSubsetMode === 'range' && (
-                                    <div className="mb-3 p-2 bg-dark rounded border shadow-sm" style={{ borderColor: 'var(--fv-border)' }}>
+                                    <div className="mb-3 p-2 rounded border shadow-sm flex-shrink-0" style={{ borderColor: 'var(--fv-border)', backgroundColor: 'var(--fv-bg)' }}>
                                         
                                         {/* Start Slider + Input */}
                                         <div className="d-flex align-items-center mb-2">
-                                            <span className="text-white me-2 fw-bold" style={{ width: '40px', fontSize: '0.75rem' }}>Start</span>
+                                            <span className="me-2 fw-bold" style={{ width: '40px', fontSize: '0.75rem', color: 'var(--fv-text-bright)' }}>Start</span>
                                             <input 
                                                 type="range" 
                                                 className="form-range flex-grow-1" 
@@ -298,8 +306,8 @@ const PlotterSidebar = () => {
                                             />
                                             <input 
                                                 type="number" 
-                                                className="form-control form-control-sm ms-2 bg-secondary text-white border-0 text-end" 
-                                                style={{ width: '80px', fontSize: '0.75rem' }} 
+                                                className="form-control form-control-sm ms-2 border-0 text-end"
+                                                style={{ width: '80px', fontSize: '0.75rem', backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }}
                                                 value={plotSubsetStart} 
                                                 onChange={(e) => setPlotSubsetStart(Number(e.target.value))} 
                                                 min="0"
@@ -309,7 +317,7 @@ const PlotterSidebar = () => {
 
                                         {/* End Slider + Input */}
                                         <div className="d-flex align-items-center">
-                                            <span className="text-white me-2 fw-bold" style={{ width: '40px', fontSize: '0.75rem' }}>End</span>
+                                            <span className="me-2 fw-bold" style={{ width: '40px', fontSize: '0.75rem', color: 'var(--fv-text-bright)' }}>End</span>
                                             <input 
                                                 type="range" 
                                                 className="form-range flex-grow-1" 
@@ -320,8 +328,8 @@ const PlotterSidebar = () => {
                                             />
                                             <input 
                                                 type="number" 
-                                                className="form-control form-control-sm ms-2 bg-secondary text-white border-0 text-end" 
-                                                style={{ width: '80px', fontSize: '0.75rem' }} 
+                                                className="form-control form-control-sm ms-2 border-0 text-end"
+                                                style={{ width: '80px', fontSize: '0.75rem', backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }}
                                                 value={plotSubsetEnd} 
                                                 onChange={(e) => setPlotSubsetEnd(Number(e.target.value))} 
                                                 min="0"
@@ -333,16 +341,17 @@ const PlotterSidebar = () => {
                                 )}
 
                                 {plotSubsetMode === 'random' && (
-                                    <div className="input-group input-group-sm shadow-sm mb-3">
-                                        <span className="input-group-text border-0 bg-dark text-white justify-content-center" style={{ width: '65px' }}>Size</span>
-                                        <input type="number" className="form-control border-0 bg-secondary text-white" value={plotSubsetRandomN} onChange={(e) => setPlotSubsetRandomN(Number(e.target.value))} min="1" />
+                                    <div className="input-group input-group-sm shadow-sm mb-3 flex-shrink-0">
+                                        <span className="input-group-text border-0 justify-content-center" style={{ width: '65px', backgroundColor: 'var(--fv-bg)', color: 'var(--fv-text-bright)' }}>Size</span>
+                                        <input type="number" className="form-control border-0" style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} value={plotSubsetRandomN} onChange={(e) => setPlotSubsetRandomN(Number(e.target.value))} min="1" />
                                     </div>
                                 )}
                                 
-                                <div className="flex-grow-1 bg-dark rounded border d-flex flex-column shadow-sm" style={{ borderColor: 'var(--fv-border)', minHeight: '300px' }}>
+                                <div className="flex-shrink-0 rounded border d-flex flex-column shadow-sm" style={{ borderColor: 'var(--fv-border)', minHeight: '380px', backgroundColor: 'var(--fv-bg)' }}>
                                     {plotX && (plotType === 'histogram' || plotY) && fullPlotData[plotX] ? (
-                                        <div className="p-2 w-100 h-100">
+                                        <div className="p-2 w-100">
                                             <FitsPlot 
+                                                key={theme}
                                                 xData={fullPlotData[plotX]} 
                                                 yData={plotType === 'scatter' && plotY ? fullPlotData[plotY] : undefined} 
                                                 xErrData={plotType === 'scatter' && plotXErr ? fullPlotData[plotXErr] : undefined}
@@ -367,15 +376,16 @@ const PlotterSidebar = () => {
                         ) : imageData ? (
                             // IMAGE PLOTTING UI
                             <div className="d-flex flex-column h-100 w-100">
-                                <div className="alert bg-dark text-white border-secondary shadow-sm mb-3" style={{ fontSize: '0.85rem' }}>
+                                <div className="alert shadow-sm mb-3" style={{ fontSize: '0.85rem', backgroundColor: 'var(--fv-bg)', color: 'var(--fv-text-bright)', borderColor: 'var(--fv-border)' }}>
                                     <i className="bi bi-info-circle text-primary me-2"></i>
                                     Select a region on the image to view its pixel distribution.
                                 </div>
 
-                                <div className="flex-grow-1 bg-dark rounded border d-flex flex-column shadow-sm" style={{ borderColor: 'var(--fv-border)', minHeight: '300px' }}>
+                                <div className="flex-shrink-0 rounded border d-flex flex-column shadow-sm" style={{ borderColor: 'var(--fv-border)', minHeight: '380px', backgroundColor: 'var(--fv-bg)' }}>
                                     {activeRegionPixels && activeRegionPixels.length > 0 ? (
-                                        <div className="p-2 w-100 h-100">
+                                        <div className="p-2 w-100">
                                             <FitsPlot 
+                                                key={theme}
                                                 xData={activeRegionPixels} 
                                                 xLabel="Pixel Intensity" 
                                                 plotType="histogram" 
