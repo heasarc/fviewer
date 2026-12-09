@@ -131,7 +131,7 @@ describe('App', () => {
     });
 
     it('resets image display settings from the View menu and omits unavailable column management', () => {
-        const { ctx } = renderApp();
+        const { ctx } = renderApp({ imageData: { data: new Float32Array(4), width: 2, height: 2 } });
 
         expect(screen.queryByText('Manage Columns')).toBeNull();
         fireEvent.click(screen.getByText('Reset View'));

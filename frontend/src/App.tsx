@@ -412,7 +412,7 @@ function App() {
                             <li className="nav-item dropdown">
                                 <button className="btn menubar-btn text-start w-100 px-3 py-2 py-md-0" style={{ fontSize: '0.85rem', height: '36px' }} data-bs-toggle="dropdown">View</button>
                                 <ul className="dropdown-menu fv-dropdown-menu shadow position-absolute">
-                                    <li><button className="dropdown-item fv-dropdown-item" onClick={handleResetView}><i className="bi bi-aspect-ratio"></i> Reset View</button></li>
+                                    <li><button className="dropdown-item fv-dropdown-item" onClick={handleResetView} disabled={!imageData || imageData.width === 0}><i className="bi bi-aspect-ratio"></i> Reset View</button></li>
                                     <ExtensionSlot name="menubar:view" />
                                 </ul>
                             </li>
