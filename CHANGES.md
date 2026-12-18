@@ -1,3 +1,6 @@
+# 0.5.1
+  - Fix the color contrast in the server browser in light mode.
+  - Ensure the docs are updated for the plotting changes in 0.5.0
 # 0.5.0
   - Expand plotting with line plots, multi-series overlays, 2D heatmaps, and CDF/CCDF plots.
   - Add DS9-inspired color maps and a responsive image colorbar with manual contrast/bias controls and reset.
