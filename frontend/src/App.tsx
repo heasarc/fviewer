@@ -396,7 +396,7 @@ function App() {
                                     <li><hr className="dropdown-divider border-secondary my-1" /></li>
                                     <li><button className="dropdown-item fv-dropdown-item" onClick={handleSave} disabled={hduList.length === 0 || isLoading}><i className="bi bi-save"></i> Save Edited FITS</button></li>
                                     <li><hr className="dropdown-divider border-secondary my-1" /></li>
-                                    <li><span className="dropdown-item fv-dropdown-item fv-dropdown-version">FViewer v0.4.5</span></li>
+                                    <li><span className="dropdown-item fv-dropdown-item fv-dropdown-version">FViewer v0.5.0</span></li>
                                 </ul>
                             </li>
 

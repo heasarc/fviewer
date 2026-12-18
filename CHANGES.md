@@ -1,3 +1,7 @@
+# 0.5.0
+  - Expand plotting with line plots, multi-series overlays, 2D heatmaps, and CDF/CCDF plots.
+  - Add DS9-inspired color maps and a responsive image colorbar with manual contrast/bias controls and reset.
+
 # 0.4.5
   - Add light/dark theme support.
   - Add colormap inversion.
