@@ -69,19 +69,19 @@ export function ServerFileModal({ isOpen, onClose, onFileSelect, mode }: ServerF
     return (
         <div className="modal show d-block" style={{ backgroundColor: 'var(--fv-panel)' }}>
             <div className="modal-dialog modal-lg modal-dialog-scrollable">
-                <div className="modal-content fv-bg fv-text">
-                    <div className="modal-header border-secondary">
+                <div className="modal-content fv-server-file-modal">
+                    <div className="modal-header">
                         <h5 className="modal-title">
                             {mode === 'region' ? 'Load Region from Server' : 'Open FITS from Server'}
                         </h5>
-                        <button type="button" className="btn-close btn-close-white" onClick={onClose}></button>
+                        <button type="button" className="btn-close btn-close-white fv-server-file-close" onClick={onClose}></button>
                     </div>
                     <div className="modal-body p-0">
                         {/* Updated Navigation Bar with Drive Selector */}
-                        <div className="bg-dark p-2 border-bottom border-secondary d-flex align-items-center gap-2">
+                        <div className="fv-server-file-nav p-2 border-bottom d-flex align-items-center gap-2">
                             {roots.length > 1 && (
                                 <select 
-                                    className="form-select form-select-sm w-auto bg-dark text-white border-secondary"
+                                    className="form-select form-select-sm w-auto fv-server-file-location"
                                     value={activeRootPath}
                                     onChange={(e) => setCurrentPath(e.target.value)}
                                     title="Switch Location"
@@ -93,7 +93,7 @@ export function ServerFileModal({ isOpen, onClose, onFileSelect, mode }: ServerF
                                     ))}
                                 </select>
                             )}
-                            <small className="text-muted text-truncate flex-grow-1" title={currentPath}>
+                            <small className="fv-server-file-path text-truncate flex-grow-1" title={currentPath}>
                                 {currentPath}
                             </small>
                         </div>
@@ -105,7 +105,7 @@ export function ServerFileModal({ isOpen, onClose, onFileSelect, mode }: ServerF
                                 {visibleItems.map((item, i) => (
                                     <button 
                                         key={i}
-                                        className="list-group-item list-group-item-action bg-transparent text-white border-secondary d-flex align-items-center"
+                                        className="list-group-item list-group-item-action fv-server-file-item d-flex align-items-center"
                                         onClick={() => {
                                             if (item.is_dir) {
                                                 setCurrentPath(item.path);

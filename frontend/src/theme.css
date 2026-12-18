@@ -465,3 +465,48 @@ body {
 [data-theme="light"] .fv-tab {
   color: #697386;
 }
+
+.fv-server-file-modal {
+  background-color: var(--fv-bg);
+  color: var(--fv-text);
+  border-color: var(--fv-border);
+}
+
+.fv-server-file-modal .modal-header {
+  border-color: var(--fv-border);
+}
+
+.fv-server-file-modal .modal-title {
+  color: var(--fv-text-bright);
+}
+
+.fv-server-file-modal .fv-server-file-nav {
+  background-color: var(--fv-panel);
+  border-color: var(--fv-border) !important;
+}
+
+.fv-server-file-modal .fv-server-file-location {
+  background-color: var(--fv-bg);
+  color: var(--fv-text);
+  border-color: var(--fv-border);
+}
+
+.fv-server-file-modal .fv-server-file-path {
+  color: var(--fv-text-muted);
+}
+
+.fv-server-file-modal .fv-server-file-item {
+  background-color: transparent;
+  color: var(--fv-text);
+  border-color: var(--fv-border);
+}
+
+.fv-server-file-modal .fv-server-file-item:hover,
+.fv-server-file-modal .fv-server-file-item:focus {
+  background-color: var(--fv-panel-hover);
+  color: var(--fv-text-bright);
+}
+
+[data-theme="light"] .fv-server-file-close {
+  filter: none;
+}

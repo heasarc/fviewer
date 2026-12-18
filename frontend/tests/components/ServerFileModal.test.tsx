@@ -35,6 +35,15 @@ describe('ServerFileModal', () => {
         expect(onClose).toHaveBeenCalled();
     });
 
+    it('uses theme-aware colors for the modal and file rows', async () => {
+        const { container } = render(<ServerFileModal isOpen onClose={vi.fn()} onFileSelect={vi.fn()} />);
+        const fileName = await screen.findByText('a.fits');
+
+        expect(container.querySelector('.fv-server-file-modal')).toBeInTheDocument();
+        expect(fileName.closest('button')).toHaveClass('fv-server-file-item');
+        expect(fileName.closest('button')).not.toHaveClass('text-white');
+    });
+
     it('shows only .reg files in region mode', async () => {
         render(<ServerFileModal isOpen mode="region" onClose={vi.fn()} onFileSelect={vi.fn()} />);
         expect(await screen.findByText('r.REG')).toBeInTheDocument();
