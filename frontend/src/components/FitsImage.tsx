@@ -23,6 +23,18 @@ import { ExtensionSlot } from '../core/PluginManager';
  */
 type FitsImageData = Float32Array | Float64Array | Int32Array | Int16Array | Uint8Array | BigInt64Array;
 
+const displayDataIds = new WeakMap<object, number>();
+let nextDisplayDataId = 1;
+
+const getDisplayDataId = (data: object): number => {
+    let id = displayDataIds.get(data);
+    if (id === undefined) {
+        id = nextDisplayDataId++;
+        displayDataIds.set(data, id);
+    }
+    return id;
+};
+
 interface FitsImageProps {
     /** 1D flat typed array containing the raw FITS image data. */
     data: FitsImageData;
@@ -57,6 +69,9 @@ export const FitsImage: React.FC<FitsImageProps> = ({
     // Tracks if we are moving the whole shape or just resizing the corner
     const [isDragging, setIsDragging] = useState(false);
     const dragStart = useRef({ x: 0, y: 0 });
+    const stretchDragStart = useRef<{ x: number; y: number; contrast: number; bias: number } | null>(null);
+    const [isAdjustingStretch, setIsAdjustingStretch] = useState(false);
+    const [manualStretch, setManualStretch] = useState<{ source: string; contrast: number; bias: number } | null>(null);
 
     // Status Bar & WCS State
     const [hasWCS, setHasWCS] = useState(false);
@@ -88,9 +103,22 @@ export const FitsImage: React.FC<FitsImageProps> = ({
             if (displayData[i] < minVal) minVal = displayData[i];
             if (displayData[i] > maxVal) maxVal = displayData[i];
         }
-        if (maxVal === minVal) maxVal = minVal + 1;
+        if (!Number.isFinite(minVal) || !Number.isFinite(maxVal)) return { min: 0, max: 1 };
         return { min: minVal, max: maxVal };
     }, [displayData]);
+
+    const stretchSource = `${getDisplayDataId(displayData)}:${stretch}`;
+    const activeManualStretch = manualStretch?.source === stretchSource ? manualStretch : null;
+    const contrast = activeManualStretch?.contrast ?? 1;
+    const bias = activeManualStretch?.bias ?? 0.5;
+    const colorbarColors = useMemo(() => {
+        const lut = getColormapLUT(colormap, invertColormap);
+        return Array.from({ length: 256 }, (_, index) => {
+            const norm = (index / 255 - bias) * contrast + 0.5;
+            const colorIndex = Math.round(applyStretch(norm, stretch) * 255) * 3;
+            return `rgb(${lut[colorIndex]}, ${lut[colorIndex + 1]}, ${lut[colorIndex + 2]})`;
+        });
+    }, [colormap, invertColormap, stretch, contrast, bias]);
 
     // --- EXTRACT REGION PIXELS FOR HISTOGRAM ---
     const handleRegionChange = React.useCallback((region: any | null) => {
@@ -171,7 +199,7 @@ export const FitsImage: React.FC<FitsImageProps> = ({
         const ctx = canvasRef.current?.getContext('2d');
         if (!ctx || width === 0 || height === 0) return;
         const imgData = ctx.createImageData(width, height);
-        const range = max - min;
+        const range = max === min ? 1 : max - min;
         const lut = getColormapLUT(colormap, invertColormap);
 
         for (let i = 0; i < displayData.length; i++) {
@@ -181,7 +209,8 @@ export const FitsImage: React.FC<FitsImageProps> = ({
             const idx = (y * width + x) * 4;
 
             const norm = (displayData[i] - min) / range;
-            const stretched = applyStretch(norm, stretch);
+            const adjustedNorm = (norm - bias) * contrast + 0.5;
+            const stretched = applyStretch(adjustedNorm, stretch);
             const colorIdx = Math.max(0, Math.min(255, Math.floor(stretched * 255))) * 3;
 
             imgData.data[idx] = lut[colorIdx];
@@ -190,7 +219,7 @@ export const FitsImage: React.FC<FitsImageProps> = ({
             imgData.data[idx+3] = 255; // Alpha
         }
         ctx.putImageData(imgData, 0, 0);
-    }, [displayData, width, height, colormap, stretch, invertColormap, min, max]);
+    }, [displayData, width, height, colormap, stretch, invertColormap, min, max, contrast, bias]);
 
     /**
      * Native Wheel Handler
@@ -383,6 +412,13 @@ export const FitsImage: React.FC<FitsImageProps> = ({
 
     // --- MOUSE HANDLERS ---
     const handleMouseDown = (e: React.MouseEvent) => {
+        if (e.button === 2) {
+            e.preventDefault();
+            stretchDragStart.current = { x: e.clientX, y: e.clientY, contrast, bias };
+            setIsAdjustingStretch(true);
+            return;
+        }
+
         const { x, y } = getCanvasCoords(e.clientX, e.clientY);
         setIsDragging(true);
 
@@ -401,6 +437,18 @@ export const FitsImage: React.FC<FitsImageProps> = ({
     };
 
     const handleMouseMove = (e: React.MouseEvent) => {
+        if (stretchDragStart.current) {
+            const start = stretchDragStart.current;
+            const viewportWidth = Math.max(1, viewportRef.current?.getBoundingClientRect().width ?? 1);
+            const contrastChange = Math.exp(Math.max(-8, Math.min(8, (start.y - e.clientY) / 100)));
+            setManualStretch({
+                source: stretchSource,
+                contrast: Math.max(0.01, Math.min(100, start.contrast * contrastChange)),
+                bias: start.bias + (e.clientX - start.x) / viewportWidth,
+            });
+            return;
+        }
+
         // 1. Handle Region Dragging, Resizing, and Rotating
         if (dragAction) {
             const { x, y } = getCanvasCoords(e.clientX, e.clientY);
@@ -446,6 +494,8 @@ export const FitsImage: React.FC<FitsImageProps> = ({
     };
 
     const handleMouseUpOrLeave = () => {
+        stretchDragStart.current = null;
+        setIsAdjustingStretch(false);
         setIsDragging(false);
         setDragAction(null);
 
@@ -469,7 +519,7 @@ export const FitsImage: React.FC<FitsImageProps> = ({
 
     // Bridge function routed to the child Region overlays
     const handleRegionAction = (id: string, type: 'move' | 'rotate' | 'resize' | 'resize-inner', e: React.MouseEvent) => {
-        if (drawMode !== 'pan') return;
+        if (drawMode !== 'pan' || e.button !== 0) return;
         setSelectedRegionId(id);
         setDragAction({ id, type }); 
         dragStart.current = getCanvasCoords(e.clientX, e.clientY);
@@ -495,13 +545,16 @@ export const FitsImage: React.FC<FitsImageProps> = ({
             </div>
 
             {/* Viewport */}
-            <div 
-                ref={viewportRef}
-                className="flex-grow-1 position-relative overflow-hidden d-flex justify-content-center align-items-center" 
-                style={{ backgroundColor: invertColormap ? '#fff' : '#000', cursor: drawMode === 'pan' ? (isDragging ? 'grabbing' : 'grab') : 'crosshair' }}
-                onMouseDown={handleMouseDown} onMouseMove={handleMouseMove}
-                onMouseUp={handleMouseUpOrLeave} onMouseLeave={handleMouseUpOrLeave}
-            >
+            <div className="fv-image-view-layout position-relative d-flex" style={{ flex: 1, minHeight: 0 }}>
+                <div
+                    ref={viewportRef}
+                    className="flex-grow-1 position-relative overflow-hidden d-flex justify-content-center align-items-center"
+                    style={{ backgroundColor: invertColormap ? '#fff' : '#000', cursor: isAdjustingStretch ? 'move' : drawMode === 'pan' ? (isDragging ? 'grabbing' : 'grab') : 'crosshair' }}
+                    onMouseDown={handleMouseDown} onMouseMove={handleMouseMove}
+                    onMouseUp={handleMouseUpOrLeave} onMouseLeave={handleMouseUpOrLeave}
+                    onContextMenu={(e) => e.preventDefault()}
+                    title="Right-drag to adjust contrast and bias"
+                >
                 {drawMode !== 'pan' && (
                     <div
                         data-testid="draw-hint"
@@ -575,6 +628,27 @@ export const FitsImage: React.FC<FitsImageProps> = ({
                                 />
                             )}
                         </svg>
+                    </div>
+                )}
+                </div>
+                {width > 0 && height > 0 && displayData.length > 0 && (
+                    <div className="fv-image-colorbar" aria-label="Image colorbar" title="Image intensity color scale">
+                        <span className="fv-colorbar-value fv-colorbar-max">{Number(max).toPrecision(4)}</span>
+                        <div className="fv-colorbar-gradient" aria-hidden="true">
+                            {colorbarColors.map((color, index) => <span key={index} style={{ backgroundColor: color }} />)}
+                        </div>
+                        <span className="fv-colorbar-value fv-colorbar-min">{Number(min).toPrecision(4)}</span>
+                        {activeManualStretch && (
+                            <button
+                                type="button"
+                                className="fv-colorbar-reset btn btn-sm btn-outline-secondary"
+                                aria-label="Reset image scale"
+                                title="Reset manual contrast and bias"
+                                onClick={() => setManualStretch(null)}
+                            >
+                                <i className="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                            </button>
+                        )}
                     </div>
                 )}
             </div>

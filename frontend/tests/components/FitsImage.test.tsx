@@ -62,6 +62,44 @@ describe('FitsImage canvas painting', () => {
     it('handles constant images (max==min)', () => {
         const { container } = mount({}, { data: new Float32Array([5, 5, 5, 5]) });
         expect(pixels(container)).toEqual([0, 0, 0, 0]);
+        const colorbarValues = container.querySelectorAll('.fv-colorbar-value');
+        expect(colorbarValues[0]).toHaveTextContent('5.000');
+        expect(colorbarValues[1]).toHaveTextContent('5.000');
+    });
+
+    it('shows a colorbar labeled with the image intensity limits', () => {
+        const { container } = mount({ stretch: 'linear' });
+        const colorbar = container.querySelector('[aria-label="Image colorbar"]');
+        expect(colorbar).toHaveTextContent('3.000');
+        expect(colorbar).toHaveTextContent('0.000');
+        expect(colorbar?.querySelectorAll('.fv-colorbar-gradient span')).toHaveLength(256);
+    });
+
+    it('adjusts contrast and bias with right-button drag without panning', () => {
+        const { container, ctx, viewport } = mount({ stretch: 'linear' });
+        const before = pixels(container);
+        const colorbar = container.querySelector('[aria-label="Image colorbar"]')!;
+        const limitsBefore = colorbar.textContent;
+        const colorsBefore = Array.from(colorbar.querySelectorAll('.fv-colorbar-gradient span'), (stop) => (stop as HTMLElement).style.backgroundColor);
+        ctx.setPan.mockClear();
+
+        fireEvent.mouseDown(viewport, { button: 2, clientX: 50, clientY: 50 });
+        fireEvent.mouseMove(viewport, { clientX: 75, clientY: 35 });
+        expect(pixels(container)).not.toEqual(before);
+        expect(ctx.setPan).not.toHaveBeenCalled();
+        expect(colorbar.textContent).toBe(limitsBefore);
+        expect(Array.from(colorbar.querySelectorAll('.fv-colorbar-gradient span'), (stop) => (stop as HTMLElement).style.backgroundColor)).not.toEqual(colorsBefore);
+
+        const contextMenu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+        viewport.dispatchEvent(contextMenu);
+        expect(contextMenu.defaultPrevented).toBe(true);
+        fireEvent.mouseUp(viewport, { button: 2 });
+
+        fireEvent.click(container.querySelector('[aria-label="Reset image scale"]')!);
+        expect(pixels(container)).toEqual(before);
+        expect(colorbar.textContent).toBe(limitsBefore);
+        expect(Array.from(colorbar.querySelectorAll('.fv-colorbar-gradient span'), (stop) => (stop as HTMLElement).style.backgroundColor)).toEqual(colorsBefore);
+        expect(container.querySelector('[aria-label="Reset image scale"]')).toBeNull();
     });
 
     it('renders no canvas when zoom is null and skips painting for empty size', () => {
@@ -70,6 +108,7 @@ describe('FitsImage canvas painting', () => {
         cleanup();
         const r = mount({}, { width: 0, height: 0, data: new Float32Array(0) });
         expect(r.ctx.setZoom).not.toHaveBeenCalled();
+        expect(r.container.querySelector('[aria-label="Image colorbar"]')).toBeNull();
     });
 });
 
