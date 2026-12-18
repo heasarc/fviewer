@@ -3,6 +3,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { useCore } from '../core/FViewerContext';
 import { pluginManager } from '../core/PluginManager';
 import { FitsPlot, PLOT_SERIES_COLORS, type FitsPlotSeries } from '../components/FitsPlot';
+import { COLORMAP_OPTIONS } from '../utils/colormaps';
 
 // --- 1. The Toggle Button (Goes in the Menubar) ---
 const PlotterToggleButton = () => {
@@ -412,10 +413,7 @@ const PlotterSidebar = () => {
                                         <div className="col-4">
                                             <label className="form-label mb-1" htmlFor="heatmapColormap" style={{ fontSize: '0.75rem', color: 'var(--fv-text-bright)' }}>Colormap</label>
                                             <select id="heatmapColormap" aria-label="Heatmap colormap" className="form-select form-select-sm border-0" value={plotColormap} onChange={(e) => setPlotColormap(e.target.value)} style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }}>
-                                                <option value="gray">Grayscale</option>
-                                                <option value="heat">Heat</option>
-                                                <option value="cool">Cool</option>
-                                                <option value="plasma">Plasma</option>
+                                                {COLORMAP_OPTIONS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
                                             </select>
                                         </div>
                                     </div>

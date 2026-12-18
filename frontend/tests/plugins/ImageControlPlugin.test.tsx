@@ -23,6 +23,23 @@ describe('ImageControlPlugin', () => {
         expect(mockSetColormap).toHaveBeenCalledWith('plasma');
     });
 
+    it.each([
+        ['Rainbow', 'rainbow'],
+        ['Standard', 'standard'],
+        ['AIPS0', 'aips0'],
+        ['Black Body', 'bb'],
+        ['Blue', 'blue'],
+        ['Green', 'green'],
+        ['Red', 'red'],
+        ['HSV', 'hsv'],
+    ])('selects the %s colormap', (label, value) => {
+        const setColormap = vi.fn();
+        renderPluginSlot(initImageControlPlugin, 'fitsimage:toolbar', { setColormap });
+        fireEvent.click(screen.getByText(label, { exact: true }));
+        expect(setColormap).toHaveBeenCalledWith(value);
+        cleanup();
+    });
+
     it('should render the Invert button in the Color dropdown', () => {
         renderPluginSlot(initImageControlPlugin, 'fitsimage:toolbar');
 
