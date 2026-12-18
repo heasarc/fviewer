@@ -139,4 +139,4 @@ If you prefer to work manually, the FViewer UI is designed like a compact Deskto
   * **Status Bar:** Look at the bottom of the screen to see real-time Pixel coordinates, Flux values, and WCS (RA/Dec) coordinates.
 * **Virtual Table:** Double-click any cell to edit it. The table uses lazy-loading, meaning you can scroll through millions of rows instantly without crashing your browser.
 * **Right Sidebar (Plotter):** Toggle the plotter using the top menu to create scatter and line plots, 1D histograms, 2D heatmaps, and cumulative/complementary cumulative distribution plots from table columns. Overlay multiple Y columns with an optional second Y axis.
-  Heatmaps offer adjustable X/Y bins and the available colormaps; image regions can still be used for pixel-intensity histograms.
+  Row numbers can be plotted as axes or series in scatter, line, and heatmap plots. Heatmaps offer adjustable X/Y bins and colormaps; image regions can still be used for pixel-intensity histograms.

@@ -39,7 +39,8 @@ A single FITS file often contains multiple pieces of data—such as a primary im
 When viewing an image, FViewer uses your computer's graphics hardware to keep things fast and smooth, even for large files.
 
 -   **Moving Around:** Click and drag to pan across the image. Use your mouse wheel or trackpad to zoom in and out. Use **View > Reset View** to return to the default zoom and position (this option is only available when an image is displayed).
--   **Adjusting Colors:** Astronomical images often contain faint details hidden in the dark background. Use the menubar tools to change the **Colormap** (e.g., Gray, Heat, Plasma) and the **Stretch** (Linear, Log, Sqrt, Asinh) to reveal these details. You can also **invert** any colormap to reverse its color direction.
+-   **Adjusting Colors:** Change the **Colormap** or **Stretch** (Linear, Log, Sqrt, Asinh) from the menubar. FViewer includes several DS9-style color maps, and you can invert any map.
+-   **Colorbar:** The colorbar appears beside the image or below it on narrow screens. Right-drag horizontally to adjust bias and vertically to adjust contrast. The limits stay fixed; the color transitions move. Use the reset button to restore the selected stretch.
 -   **Coordinates (WCS):** As you move your mouse over the image, look at the bottom status bar. If your FITS file has coordinate information, FViewer will display the Right Ascension (RA) and Declination (Dec) of your cursor in real-time.
 -   **Data Cubes:** If you open a multi-dimensional image (like a data cube with multiple color bands or velocity slices), a slider will automatically appear, allowing you to scrub through the different layers.
 
@@ -69,7 +70,7 @@ Sometimes you need to visualize the data in a table—like plotting two columns 
 
 Click the **Plot** icon in the top right corner to open the Right Sidebar. 
 
-*   You can create 1D Histograms and 2D Scatter plots directly from your table columns.
-*   The plotting engine is highly optimized; it can instantly plot thousands of points without slowing down your computer.
-*   You can also filter the rows to plot only a subset. Choose either row range or a random sample.
-*   You can also select a region in the image mode and plot a histogram of the counts from the image.
+*   Choose scatter, line, 1D histogram, 2D heatmap, or CDF/CCDF plots.
+*   Scatter and line plots can show multiple columns, with an optional second Y axis. Row Number is available as an axis or series; one-column tables default to plotting values against row number.
+*   Heatmaps have adjustable X/Y bins and color maps. You can also plot a row range or random sample.
+*   Select an image region to plot a histogram of its pixel values.

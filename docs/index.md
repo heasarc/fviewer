@@ -17,9 +17,9 @@ FViewer is designed to stay out of your way and let you focus on the data.
 
 ## Key Features
 
-*   **Image Viewing:** Instantly load FITS images. Pan, zoom, and adjust colormaps and image stretches smoothly.
+*   **Image Viewing:** Load FITS images, choose from a range of color maps, and adjust the stretch. Use the colorbar to change contrast and bias.
 *   **Data Tables:** Scroll through large catalogs and binary tables.
-*   **Interactive Plotting:** Generate 2D scatter plots and 1D histograms directly from your data tables.
+*   **Interactive Plotting:** Create scatter and line plots, histograms, heatmaps, and CDF/CCDF plots from table data. Row numbers can be plotted too.
 *   **Region Drawing:** Draw, edit, save, and load standard DS9-style regions (circles, boxes, polygons, etc.).
 *   **Catalog Overlays:** Search remote archives (like HEASARC) using ADQL, load VOTables, and overlay the sources directly onto the active image.
 *   **Python & Jupyter Ready:** Control the viewer, load files, and extract data back into your Jupyter Notebook using a clean, simple Python API.
