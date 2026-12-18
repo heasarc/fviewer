@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from 'react';
 import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
 import { getColormapLUT } from '../utils/colormaps';
+import { createCdfData } from '../utils/cdf';
 
 export type PlotDataArray = number[] | Float32Array | Float64Array | Int32Array | BigInt64Array;
 
@@ -24,11 +25,12 @@ interface FitsPlotProps {
     xLabel: string;
     yLabel?: string;
     title?: string;
-    plotType?: 'scatter' | 'line' | 'histogram' | 'heatmap';
+    plotType?: 'scatter' | 'line' | 'histogram' | 'heatmap' | 'cdf';
     numBins?: number;
     numBinsX?: number;
     numBinsY?: number;
     colormap?: string;
+    complementaryCdf?: boolean;
     pointSize?: number;
     pointColor?: string;
     showPoints?: boolean;
@@ -43,7 +45,7 @@ interface FitsPlotProps {
 export const FitsPlot: React.FC<FitsPlotProps> = ({ 
     xData, yData, xErrData, yErrData, xLabel, yLabel, title, 
     seriesData,
-    plotType = 'scatter', numBins = 50, numBinsX = 64, numBinsY = 64, colormap = 'plasma',
+    plotType = 'scatter', numBins = 50, numBinsX = 64, numBinsY = 64, colormap = 'plasma', complementaryCdf = false,
     pointSize, pointColor, showPoints = false,
     dualY = false,
     subsetMode = 'all', subsetRange = [0, 10000], subsetRandomN = 10000,
@@ -64,9 +66,9 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
     useEffect(() => {
         if (!containerRef.current || !xData || xData.length === 0) return;
 
-        let finalX: number[] = [];
+        let finalX: number[] | Float64Array = [];
         let finalY: number[] = [];
-        let finalYSeries: Array<Array<number | null>> = [];
+        let finalYSeries: Array<Array<number | null> | Float64Array> = [];
         let finalXErr: number[] | null = null;
         let finalYErr: number[] | null = null;
         let heatmapCounts: Float64Array | null = null;
@@ -77,10 +79,12 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
         let heatmapYMax = 0;
         const heatmapBinsX = Math.max(1, Math.min(512, Math.floor(numBinsX) || 1));
         const heatmapBinsY = Math.max(1, Math.min(512, Math.floor(numBinsY) || 1));
-        let actualYLabel = yLabel || (plotSeries.length > 1 ? 'Value' : plotSeries[0]?.label || 'Counts');
+        let actualYLabel = yLabel || (plotType === 'cdf'
+            ? complementaryCdf ? 'Complementary Fraction' : 'Cumulative Fraction'
+            : plotSeries.length > 1 ? 'Value' : plotSeries[0]?.label || 'Counts');
         
-        const hasYErr = plotType !== 'histogram' && plotType !== 'heatmap' && plotSeries.length === 1 && yErrData && yErrData.length === xData.length;
-        const hasXErr = plotType !== 'histogram' && plotType !== 'heatmap' && xErrData && xErrData.length === xData.length;
+        const hasYErr = plotType !== 'histogram' && plotType !== 'heatmap' && plotType !== 'cdf' && plotSeries.length === 1 && yErrData && yErrData.length === xData.length;
+        const hasXErr = plotType !== 'histogram' && plotType !== 'heatmap' && plotType !== 'cdf' && xErrData && xErrData.length === xData.length;
 
         const yErrIdx = hasYErr ? plotSeries.length + 1 : -1;
         const xErrIdx = hasXErr ? plotSeries.length + (hasYErr ? 2 : 1) : -1;
@@ -207,6 +211,8 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
 
                 if (plotType === 'histogram') {
                     indices[validCount++] = i;
+                } else if (plotType === 'cdf') {
+                    indices[validCount++] = i;
                 } else if (plotType === 'heatmap') {
                     const rawY = plotSeries[0]?.data[i];
                     const yValue = Number(rawY);
@@ -275,6 +281,16 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
                 }
                 finalYSeries = [finalY];
             }
+        } else if (plotType === 'cdf') {
+            if (validCount === 0) return;
+            const values = new Float64Array(validCount);
+            for (let i = 0; i < validCount; i++) {
+                values[i] = Number(xData[validIndices[i]]);
+            }
+            const cdf = createCdfData(values, complementaryCdf, logY);
+            if (cdf.y.every((value) => value === null)) return;
+            finalX = cdf.x;
+            finalYSeries = [cdf.y];
         } else if (plotType === 'heatmap') {
             if (validCount === 0 || !plotSeries[0]) return;
             const yData = plotSeries[0].data;
@@ -355,7 +371,7 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
         const seriesHasData = finalYSeries.map((values) => values.some((value) => value != null));
         const hasDualY = dualY && plotType !== 'histogram' && plotSeries.length > 1
             && seriesHasData[0] && seriesHasData.slice(1).some(Boolean);
-        const renderedSeries = plotType === 'histogram'
+        const renderedSeries = plotType === 'histogram' || plotType === 'cdf'
             ? [{ label: actualYLabel, color: pointColor }]
             : plotType === 'heatmap'
                 ? [{ label: actualYLabel, color: pointColor }]
@@ -473,7 +489,7 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
             plotRef.current?.destroy(); plotRef.current = null;
         };
     }, [
-        xData, yData, seriesData, xErrData, yErrData, xLabel, yLabel, title, plotType, numBins, numBinsX, numBinsY, colormap, dualY,
+        xData, yData, seriesData, xErrData, yErrData, xLabel, yLabel, title, plotType, numBins, numBinsX, numBinsY, colormap, complementaryCdf, dualY,
         subsetMode, subsetRange[0], subsetRange[1], subsetRandomN,
         logX, logY
     ]);
@@ -489,7 +505,7 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
             appliedStyle.plotType === plotType
         ) return;
 
-        const seriesCount = plotType === 'histogram' ? 1 : plotSeries.length;
+        const seriesCount = plotType === 'histogram' || plotType === 'heatmap' || plotType === 'cdf' ? 1 : plotSeries.length;
         for (let index = 0; index < seriesCount; index++) {
             const series = plot.series[index + 1];
             const seriesColor = seriesCount === 1

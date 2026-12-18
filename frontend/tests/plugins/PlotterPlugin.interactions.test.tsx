@@ -91,6 +91,28 @@ describe('PlotterPlugin interactions', () => {
         expect(lastProps()).toMatchObject({ numBinsX: 32, numBinsY: 16, colormap: 'cool' });
     });
 
+    it('plots a CDF from the selected X column and toggles its complement', async () => {
+        const { fitsWorker } = render();
+        await screen.findByTestId('plot');
+        fireEvent.change(screen.getByDisplayValue('Scatter Plot'), { target: { value: 'cdf' } });
+
+        expect(lastProps()).toMatchObject({
+            plotType: 'cdf',
+            xLabel: 'A',
+            yLabel: 'Cumulative Fraction',
+            complementaryCdf: false
+        });
+        expect(lastProps().seriesData).toBeUndefined();
+        expect(fitsWorker.readColumn).toHaveBeenCalledTimes(2);
+        expect(screen.getByLabelText('CDF output')).toHaveTextContent('Cumulative Fraction');
+
+        fireEvent.click(screen.getByLabelText('Complementary CDF'));
+        expect(lastProps()).toMatchObject({
+            yLabel: 'Complementary Fraction',
+            complementaryCdf: true
+        });
+    });
+
     it('overlays selected Y columns and enables dual Y axes', async () => {
         const { fitsWorker } = render();
         await screen.findByTestId('plot');

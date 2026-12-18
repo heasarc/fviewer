@@ -171,6 +171,18 @@ describe('FitsPlot', () => {
         expect(legend(container)).toBe('');
     });
 
+    it('renders cumulative and complementary distribution plots', () => {
+        const props = { xData: [4, 1, 3, 2], xLabel: 'Flux', plotType: 'cdf' as const };
+        const { container, rerender } = render(<FitsPlot {...props} />);
+        expect(hasCanvas(container)).toBe(true);
+        expect(title(container)).toBe('Cumulative Fraction vs Flux');
+        expect(legend(container)).toContain('Cumulative Fraction');
+
+        rerender(<FitsPlot {...props} complementaryCdf yLabel="Complementary Fraction" />);
+        expect(title(container)).toBe('Complementary Fraction vs Flux');
+        expect(legend(container)).toContain('Complementary Fraction');
+    });
+
     it('filters invalid heatmap points and handles constant coordinates on log axes', () => {
         expect(hasCanvas(render(
             <FitsPlot

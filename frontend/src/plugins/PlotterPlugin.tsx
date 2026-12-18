@@ -37,7 +37,8 @@ const PlotterSidebar = () => {
     const [plotYs, setPlotYs] = useState<string[]>([]);
     const [plotXErr, setPlotXErr] = useState<string>('');
     const [plotYErr, setPlotYErr] = useState<string>('');
-    const [plotType, setPlotType] = useState<'scatter' | 'line' | 'histogram' | 'heatmap'>('scatter');
+    const [plotType, setPlotType] = useState<'scatter' | 'line' | 'histogram' | 'heatmap' | 'cdf'>('scatter');
+    const [complementaryCdf, setComplementaryCdf] = useState(false);
     const [plotBinsX, setPlotBinsX] = useState(64);
     const [plotBinsY, setPlotBinsY] = useState(64);
     const [plotColormap, setPlotColormap] = useState('plasma');
@@ -80,9 +81,9 @@ const PlotterSidebar = () => {
 
         const columnsToFetch = [
             plotX,
-            ...(plotType === 'histogram' ? [] : plotType === 'heatmap' ? plotYs.slice(0, 1) : plotYs),
-            plotType === 'histogram' || plotType === 'heatmap' ? '' : plotXErr,
-            plotType === 'histogram' || plotType === 'heatmap' || plotYs.length !== 1 ? '' : plotYErr
+            ...(plotType === 'histogram' || plotType === 'cdf' ? [] : plotType === 'heatmap' ? plotYs.slice(0, 1) : plotYs),
+            plotType === 'histogram' || plotType === 'heatmap' || plotType === 'cdf' ? '' : plotXErr,
+            plotType === 'histogram' || plotType === 'heatmap' || plotType === 'cdf' || plotYs.length !== 1 ? '' : plotYErr
         ].filter(Boolean);
         
         columnsToFetch.forEach(async (colName) => {
@@ -165,7 +166,7 @@ const PlotterSidebar = () => {
     }, [tableInfo]);
 
     const plotReady = !!plotX && !!fullPlotData[plotX] && (
-        plotType === 'histogram' ||
+        plotType === 'histogram' || plotType === 'cdf' ||
         (plotYs.length > 0 && (plotType === 'heatmap'
             ? !!fullPlotData[plotYs[0]]
             : plotYs.every((name) => fullPlotData[name])))
@@ -173,6 +174,8 @@ const PlotterSidebar = () => {
     const displayedSeries = plotType === 'heatmap' ? plotSeries.slice(0, 1) : plotSeries;
     const displayedYLabel = plotType === 'histogram'
         ? 'Counts'
+        : plotType === 'cdf'
+            ? complementaryCdf ? 'Complementary Fraction' : 'Cumulative Fraction'
         : plotType === 'heatmap' ? plotYs[0] : plotYs.join(', ');
 
     // Return the actual UI (The resizer handle AND the Sidebar)
@@ -224,11 +227,12 @@ const PlotterSidebar = () => {
                             <>
                                 <div className="input-group input-group-sm mb-2 shadow-sm flex-shrink-0">
                                     <span className="input-group-text border-0" style={{ backgroundColor: 'var(--fv-bg)', color: 'var(--fv-text-bright)' }}><i className="bi bi-bar-chart"></i></span>
-                                    <select className="form-select border-0 fw-bold" style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} value={plotType} onChange={(e) => setPlotType(e.target.value as 'scatter' | 'line' | 'histogram' | 'heatmap')}>
+                                    <select className="form-select border-0 fw-bold" style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} value={plotType} onChange={(e) => setPlotType(e.target.value as 'scatter' | 'line' | 'histogram' | 'heatmap' | 'cdf')}>
                                         <option value="scatter">Scatter Plot</option>
                                         <option value="line">Line Plot</option>
                                         <option value="histogram">1D Histogram</option>
                                         <option value="heatmap">2D Heatmap</option>
+                                        <option value="cdf">Cumulative Distribution (CDF)</option>
                                     </select>
                                 </div>
 
@@ -245,9 +249,9 @@ const PlotterSidebar = () => {
                                         </div>
                                         <div className="input-group input-group-sm shadow-sm">
                                             <span className="input-group-text border-0 justify-content-center" style={{ width: '65px', backgroundColor: 'var(--fv-bg)', color: 'var(--fv-text-bright)' }}><i className="bi bi-plus-minus me-1"></i> ErrX</span>
-                                            <select className="form-select border-0" style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} value={plotXErr} onChange={(e) => setPlotXErr(e.target.value)} disabled={plotType === 'histogram' || plotType === 'heatmap'}>
+                                            <select className="form-select border-0" style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} value={plotXErr} onChange={(e) => setPlotXErr(e.target.value)} disabled={plotType === 'histogram' || plotType === 'heatmap' || plotType === 'cdf'}>
                                                 <option value="">None</option>
-                                                {plotType !== 'histogram' && plotType !== 'heatmap' && tableInfo.columns.map((c: any) => <option key={c.name} value={c.name}>{c.name}</option>)}
+                                                {plotType !== 'histogram' && plotType !== 'heatmap' && plotType !== 'cdf' && tableInfo.columns.map((c: any) => <option key={c.name} value={c.name}>{c.name}</option>)}
                                             </select>
                                         </div>
                                         {/* Log X Switch */}
@@ -261,7 +265,11 @@ const PlotterSidebar = () => {
                                     <div className="col-6">
                                         <div className="input-group input-group-sm shadow-sm mb-2">
                                             <span className="input-group-text border-0 justify-content-center" style={{ width: '65px', backgroundColor: 'var(--fv-bg)', color: 'var(--fv-text-bright)' }}>Y</span>
-                                            {plotType === 'heatmap' ? (
+                                            {plotType === 'cdf' ? (
+                                                <span className="form-control border-0 text-truncate" aria-label="CDF output" style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }}>
+                                                    {complementaryCdf ? 'Complementary Fraction' : 'Cumulative Fraction'}
+                                                </span>
+                                            ) : plotType === 'heatmap' ? (
                                                 <select
                                                     className="form-select border-0"
                                                     aria-label="Select Y axis"
@@ -314,12 +322,12 @@ const PlotterSidebar = () => {
                                         </div>
                                         <div className="input-group input-group-sm shadow-sm">
                                             <span className="input-group-text border-0 justify-content-center" style={{ width: '65px', backgroundColor: 'var(--fv-bg)', color: 'var(--fv-text-bright)' }}><i className="bi bi-plus-minus me-1"></i> ErrY</span>
-                                            <select className="form-select border-0" style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} value={plotYErr} onChange={(e) => setPlotYErr(e.target.value)} disabled={plotType === 'histogram' || plotType === 'heatmap' || plotYs.length !== 1}>
+                                            <select className="form-select border-0" style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} value={plotYErr} onChange={(e) => setPlotYErr(e.target.value)} disabled={plotType === 'histogram' || plotType === 'heatmap' || plotType === 'cdf' || plotYs.length !== 1}>
                                                 <option value="">None</option>
-                                                {plotType !== 'histogram' && plotType !== 'heatmap' && tableInfo.columns.map((c: any) => <option key={c.name} value={c.name}>{c.name}</option>)}
+                                                {plotType !== 'histogram' && plotType !== 'heatmap' && plotType !== 'cdf' && tableInfo.columns.map((c: any) => <option key={c.name} value={c.name}>{c.name}</option>)}
                                             </select>
                                         </div>
-                                        {plotType !== 'heatmap' && plotYs.length > 1 && (
+                                        {plotType !== 'heatmap' && plotType !== 'cdf' && plotYs.length > 1 && (
                                             <div className="form-check form-switch mt-2">
                                                 <input className="form-check-input" type="checkbox" role="switch" id="dualYAxesSwitch" checked={plotDualY} onChange={(e) => setPlotDualY(e.target.checked)} />
                                                 <label className="form-check-label" htmlFor="dualYAxesSwitch" style={{ fontSize: '0.75rem', color: 'var(--fv-text-bright)' }}>Dual Y axes</label>
@@ -344,7 +352,7 @@ const PlotterSidebar = () => {
                                                 value={plotPointSize} 
                                                 onChange={(e) => setPlotPointSize(Number(e.target.value))} 
                                                 min="1" max="10" 
-                                                disabled={plotType === 'histogram' || plotType === 'heatmap'}
+                                                disabled={plotType === 'histogram' || plotType === 'heatmap' || plotType === 'cdf'}
                                             />
                                         </div>
                                     </div>
@@ -374,6 +382,20 @@ const PlotterSidebar = () => {
                                             onChange={(e) => setPlotShowPoints(e.target.checked)}
                                         />
                                         <label className="form-check-label" htmlFor="plotShowPointsSwitch" style={{ fontSize: '0.75rem', color: 'var(--fv-text-bright)' }}>Show Points</label>
+                                    </div>
+                                )}
+
+                                {plotType === 'cdf' && (
+                                    <div className="form-check form-switch mb-3 flex-shrink-0">
+                                        <input
+                                            className="form-check-input"
+                                            type="checkbox"
+                                            role="switch"
+                                            id="complementaryCdfSwitch"
+                                            checked={complementaryCdf}
+                                            onChange={(e) => setComplementaryCdf(e.target.checked)}
+                                        />
+                                        <label className="form-check-label" htmlFor="complementaryCdfSwitch" style={{ fontSize: '0.75rem', color: 'var(--fv-text-bright)' }}>Complementary CDF</label>
                                     </div>
                                 )}
 
@@ -472,12 +494,13 @@ const PlotterSidebar = () => {
                                             <FitsPlot 
                                                 key={theme}
                                                 xData={fullPlotData[plotX]} 
-                                                seriesData={plotType !== 'histogram' ? displayedSeries : undefined}
-                                                xErrData={plotType !== 'histogram' && plotType !== 'heatmap' && plotXErr ? fullPlotData[plotXErr] : undefined}
-                                                yErrData={plotType !== 'histogram' && plotType !== 'heatmap' && plotYs.length === 1 && plotYErr ? fullPlotData[plotYErr] : undefined}
+                                                seriesData={plotType !== 'histogram' && plotType !== 'cdf' ? displayedSeries : undefined}
+                                                xErrData={plotType !== 'histogram' && plotType !== 'heatmap' && plotType !== 'cdf' && plotXErr ? fullPlotData[plotXErr] : undefined}
+                                                yErrData={plotType !== 'histogram' && plotType !== 'heatmap' && plotType !== 'cdf' && plotYs.length === 1 && plotYErr ? fullPlotData[plotYErr] : undefined}
                                                 xLabel={plotX} 
                                                 yLabel={displayedYLabel}
                                                 plotType={plotType}
+                                                complementaryCdf={complementaryCdf}
                                                 numBinsX={plotBinsX}
                                                 numBinsY={plotBinsY}
                                                 colormap={plotColormap}
