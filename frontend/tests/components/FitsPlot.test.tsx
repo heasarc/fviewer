@@ -151,6 +151,49 @@ describe('FitsPlot', () => {
         expect(legend(container)).toContain('Count');
     });
 
+    it('renders a binned heatmap using the selected colormap and axis labels', () => {
+        const { container } = render(
+            <FitsPlot
+                xData={[0, 1, 0, 1, 2]}
+                seriesData={[{ label: 'Y value', data: [0, 1, 1, 0, 2] }]}
+                xErrData={[0.1, 0.1, 0.1, 0.1, 0.1]}
+                yErrData={[0.1, 0.1, 0.1, 0.1, 0.1]}
+                xLabel="X value"
+                plotType="heatmap"
+                numBinsX={8}
+                numBinsY={4}
+                colormap="heat"
+            />
+        );
+        expect(hasCanvas(container)).toBe(true);
+        expect(title(container)).toBe('Y value vs X value');
+        expect(container.querySelectorAll('.u-axis')).toHaveLength(2);
+        expect(legend(container)).toBe('');
+    });
+
+    it('filters invalid heatmap points and handles constant coordinates on log axes', () => {
+        expect(hasCanvas(render(
+            <FitsPlot
+                xData={[2, Infinity, 2]}
+                seriesData={[{ label: 'Y', data: [3, 4, 0] }]}
+                xLabel="X"
+                plotType="heatmap"
+                logX
+                logY
+            />
+        ).container)).toBe(true);
+        cleanup();
+        expect(hasCanvas(render(
+            <FitsPlot
+                xData={[0, 1]}
+                seriesData={[{ label: 'Y', data: [-1, 0] }]}
+                xLabel="X"
+                plotType="heatmap"
+                logY
+            />
+        ).container)).toBe(false);
+    });
+
     it('handles constant-valued histograms and log-scale histograms', () => {
         expect(hasCanvas(render(<FitsPlot xData={[3, 3, 3]} xLabel="X" plotType="histogram" />).container)).toBe(true);
         cleanup();

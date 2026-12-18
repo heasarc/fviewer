@@ -3,6 +3,7 @@
 import React, { useEffect, useRef } from 'react';
 import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
+import { getColormapLUT } from '../utils/colormaps';
 
 export type PlotDataArray = number[] | Float32Array | Float64Array | Int32Array | BigInt64Array;
 
@@ -23,8 +24,11 @@ interface FitsPlotProps {
     xLabel: string;
     yLabel?: string;
     title?: string;
-    plotType?: 'scatter' | 'line' | 'histogram';
+    plotType?: 'scatter' | 'line' | 'histogram' | 'heatmap';
     numBins?: number;
+    numBinsX?: number;
+    numBinsY?: number;
+    colormap?: string;
     pointSize?: number;
     pointColor?: string;
     showPoints?: boolean;
@@ -39,7 +43,7 @@ interface FitsPlotProps {
 export const FitsPlot: React.FC<FitsPlotProps> = ({ 
     xData, yData, xErrData, yErrData, xLabel, yLabel, title, 
     seriesData,
-    plotType = 'scatter', numBins = 50,
+    plotType = 'scatter', numBins = 50, numBinsX = 64, numBinsY = 64, colormap = 'plasma',
     pointSize, pointColor, showPoints = false,
     dualY = false,
     subsetMode = 'all', subsetRange = [0, 10000], subsetRandomN = 10000,
@@ -65,10 +69,18 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
         let finalYSeries: Array<Array<number | null>> = [];
         let finalXErr: number[] | null = null;
         let finalYErr: number[] | null = null;
+        let heatmapCounts: Float64Array | null = null;
+        let heatmapMaxCount = 0;
+        let heatmapXMin = 0;
+        let heatmapXMax = 0;
+        let heatmapYMin = 0;
+        let heatmapYMax = 0;
+        const heatmapBinsX = Math.max(1, Math.min(512, Math.floor(numBinsX) || 1));
+        const heatmapBinsY = Math.max(1, Math.min(512, Math.floor(numBinsY) || 1));
         let actualYLabel = yLabel || (plotSeries.length > 1 ? 'Value' : plotSeries[0]?.label || 'Counts');
         
-        const hasYErr = plotType !== 'histogram' && plotSeries.length === 1 && yErrData && yErrData.length === xData.length;
-        const hasXErr = plotType !== 'histogram' && xErrData && xErrData.length === xData.length;
+        const hasYErr = plotType !== 'histogram' && plotType !== 'heatmap' && plotSeries.length === 1 && yErrData && yErrData.length === xData.length;
+        const hasXErr = plotType !== 'histogram' && plotType !== 'heatmap' && xErrData && xErrData.length === xData.length;
 
         const yErrIdx = hasYErr ? plotSeries.length + 1 : -1;
         const xErrIdx = hasXErr ? plotSeries.length + (hasYErr ? 2 : 1) : -1;
@@ -189,12 +201,16 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
 
         for (let i = startIndex; i <= endIndex; i++) {
             const xV = Number(xData[i]);
-            if (!isNaN(xV)) {
+            if (Number.isFinite(xV)) {
                 // Skip non-positive values if X is logarithmic
                 if (logX && xV <= 0) continue;
 
                 if (plotType === 'histogram') {
                     indices[validCount++] = i;
+                } else if (plotType === 'heatmap') {
+                    const rawY = plotSeries[0]?.data[i];
+                    const yValue = Number(rawY);
+                    if (rawY != null && Number.isFinite(yValue) && (!logY || yValue > 0)) indices[validCount++] = i;
                 } else if (plotSeries.length === 1) {
                     const rawY = plotSeries[0].data[i];
                     const yValue = Number(rawY);
@@ -259,7 +275,50 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
                 }
                 finalYSeries = [finalY];
             }
-        } 
+        } else if (plotType === 'heatmap') {
+            if (validCount === 0 || !plotSeries[0]) return;
+            const yData = plotSeries[0].data;
+            heatmapXMin = Infinity;
+            heatmapXMax = -Infinity;
+            heatmapYMin = Infinity;
+            heatmapYMax = -Infinity;
+            for (let i = 0; i < validCount; i++) {
+                const index = validIndices[i];
+                const x = Number(xData[index]);
+                const y = Number(yData[index]);
+                heatmapXMin = Math.min(heatmapXMin, x);
+                heatmapXMax = Math.max(heatmapXMax, x);
+                heatmapYMin = Math.min(heatmapYMin, y);
+                heatmapYMax = Math.max(heatmapYMax, y);
+            }
+
+            const expandRange = (min: number, max: number, logarithmic: boolean): [number, number] => {
+                if (min !== max) return [min, max];
+                if (logarithmic) return [min / 1.1, max * 1.1];
+                const delta = Math.abs(min) * 0.01 || 0.5;
+                return [min - delta, max + delta];
+            };
+            [heatmapXMin, heatmapXMax] = expandRange(heatmapXMin, heatmapXMax, logX);
+            [heatmapYMin, heatmapYMax] = expandRange(heatmapYMin, heatmapYMax, logY);
+
+            const xBinWidth = (heatmapXMax - heatmapXMin) / heatmapBinsX;
+            const yBinWidth = (heatmapYMax - heatmapYMin) / heatmapBinsY;
+            heatmapCounts = new Float64Array(heatmapBinsX * heatmapBinsY);
+            for (let i = 0; i < validCount; i++) {
+                const index = validIndices[i];
+                const x = Number(xData[index]);
+                const y = Number(yData[index]);
+                const xBin = Math.min(heatmapBinsX - 1, Math.floor((x - heatmapXMin) / xBinWidth));
+                const yBin = Math.min(heatmapBinsY - 1, Math.floor((y - heatmapYMin) / yBinWidth));
+                heatmapCounts[yBin * heatmapBinsX + xBin]++;
+            }
+            for (const count of heatmapCounts) {
+                heatmapMaxCount = Math.max(heatmapMaxCount, count);
+            }
+            finalX = [heatmapXMin, heatmapXMax];
+            finalYSeries = [[heatmapYMin, heatmapYMax]];
+            actualYLabel = plotSeries[0].label;
+        }
         else {
             if (plotSeries.length === 0) return;
             // Sort by X for proper rendering
@@ -298,6 +357,8 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
             && seriesHasData[0] && seriesHasData.slice(1).some(Boolean);
         const renderedSeries = plotType === 'histogram'
             ? [{ label: actualYLabel, color: pointColor }]
+            : plotType === 'heatmap'
+                ? [{ label: actualYLabel, color: pointColor }]
             : plotSeries;
         const getSeriesColor = (index: number) => (
             renderedSeries.length === 1
@@ -315,6 +376,8 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
                     fill: plotType === 'histogram' ? `${color}40` : undefined,
                     paths: plotType === 'histogram'
                         ? uPlot.paths.stepped!({ align: 1 })
+                        : plotType === 'heatmap'
+                            ? (() => null)
                         : plotType === 'scatter' ? scatterPathBuilder : undefined,
                     points: {
                         show: plotType === 'line' && showPoints,
@@ -354,6 +417,7 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
                 ...(hasDualY ? { y2: { distr: logY ? 3 : 1 } } : {})
             },
             series: seriesList,
+            legend: { show: plotType !== 'heatmap' },
             hooks: {
                 init: [(u: uPlot) => {
                     u.root.style.backgroundColor = bgColor;
@@ -363,7 +427,32 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
                     if (seriesIdx > 0 && seriesIdx <= renderedSeries.length && (hasYErr || hasXErr)) {
                         drawErrorBars(u, seriesIdx);
                     }
-                }]
+                }],
+                draw: plotType === 'heatmap' && heatmapCounts ? [(u: uPlot) => {
+                    const ctx = u.ctx;
+                    const lut = getColormapLUT(colormap);
+                    const xBinWidth = (heatmapXMax - heatmapXMin) / heatmapBinsX;
+                    const yBinWidth = (heatmapYMax - heatmapYMin) / heatmapBinsY;
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.rect(u.bbox.left, u.bbox.top, u.bbox.width, u.bbox.height);
+                    ctx.clip();
+                    for (let yBin = 0; yBin < heatmapBinsY; yBin++) {
+                        for (let xBin = 0; xBin < heatmapBinsX; xBin++) {
+                            const count = heatmapCounts![yBin * heatmapBinsX + xBin];
+                            if (!count) continue;
+                            const colorIndex = Math.round((count / heatmapMaxCount) * 255);
+                            const colorOffset = colorIndex * 3;
+                            ctx.fillStyle = `rgb(${lut[colorOffset]}, ${lut[colorOffset + 1]}, ${lut[colorOffset + 2]})`;
+                            const left = u.valToPos(heatmapXMin + xBin * xBinWidth, 'x', true);
+                            const right = u.valToPos(heatmapXMin + (xBin + 1) * xBinWidth, 'x', true);
+                            const top = u.valToPos(heatmapYMin + (yBin + 1) * yBinWidth, 'y', true);
+                            const bottom = u.valToPos(heatmapYMin + yBin * yBinWidth, 'y', true);
+                            ctx.fillRect(left, top, right - left + 1, bottom - top + 1);
+                        }
+                    }
+                    ctx.restore();
+                }] : []
             }
         };
 
@@ -384,7 +473,7 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
             plotRef.current?.destroy(); plotRef.current = null;
         };
     }, [
-        xData, yData, seriesData, xErrData, yErrData, xLabel, yLabel, title, plotType, numBins, dualY,
+        xData, yData, seriesData, xErrData, yErrData, xLabel, yLabel, title, plotType, numBins, numBinsX, numBinsY, colormap, dualY,
         subsetMode, subsetRange[0], subsetRange[1], subsetRandomN,
         logX, logY
     ]);

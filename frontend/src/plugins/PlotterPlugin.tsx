@@ -37,7 +37,10 @@ const PlotterSidebar = () => {
     const [plotYs, setPlotYs] = useState<string[]>([]);
     const [plotXErr, setPlotXErr] = useState<string>('');
     const [plotYErr, setPlotYErr] = useState<string>('');
-    const [plotType, setPlotType] = useState<'scatter' | 'line' | 'histogram'>('scatter');
+    const [plotType, setPlotType] = useState<'scatter' | 'line' | 'histogram' | 'heatmap'>('scatter');
+    const [plotBinsX, setPlotBinsX] = useState(64);
+    const [plotBinsY, setPlotBinsY] = useState(64);
+    const [plotColormap, setPlotColormap] = useState('plasma');
     const [fullPlotData, setFullPlotData] = useState<Record<string, any>>({});
     const fetchedPlotColumns = useRef<Set<string>>(new Set());
     
@@ -77,9 +80,9 @@ const PlotterSidebar = () => {
 
         const columnsToFetch = [
             plotX,
-            ...(plotType === 'histogram' ? [] : plotYs),
-            plotType === 'histogram' ? '' : plotXErr,
-            plotType === 'histogram' || plotYs.length !== 1 ? '' : plotYErr
+            ...(plotType === 'histogram' ? [] : plotType === 'heatmap' ? plotYs.slice(0, 1) : plotYs),
+            plotType === 'histogram' || plotType === 'heatmap' ? '' : plotXErr,
+            plotType === 'histogram' || plotType === 'heatmap' || plotYs.length !== 1 ? '' : plotYErr
         ].filter(Boolean);
         
         columnsToFetch.forEach(async (colName) => {
@@ -161,6 +164,17 @@ const PlotterSidebar = () => {
         }
     }, [tableInfo]);
 
+    const plotReady = !!plotX && !!fullPlotData[plotX] && (
+        plotType === 'histogram' ||
+        (plotYs.length > 0 && (plotType === 'heatmap'
+            ? !!fullPlotData[plotYs[0]]
+            : plotYs.every((name) => fullPlotData[name])))
+    );
+    const displayedSeries = plotType === 'heatmap' ? plotSeries.slice(0, 1) : plotSeries;
+    const displayedYLabel = plotType === 'histogram'
+        ? 'Counts'
+        : plotType === 'heatmap' ? plotYs[0] : plotYs.join(', ');
+
     // Return the actual UI (The resizer handle AND the Sidebar)
     return (
         <>
@@ -210,10 +224,11 @@ const PlotterSidebar = () => {
                             <>
                                 <div className="input-group input-group-sm mb-2 shadow-sm flex-shrink-0">
                                     <span className="input-group-text border-0" style={{ backgroundColor: 'var(--fv-bg)', color: 'var(--fv-text-bright)' }}><i className="bi bi-bar-chart"></i></span>
-                                    <select className="form-select border-0 fw-bold" style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} value={plotType} onChange={(e) => setPlotType(e.target.value as 'scatter' | 'line' | 'histogram')}>
+                                    <select className="form-select border-0 fw-bold" style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} value={plotType} onChange={(e) => setPlotType(e.target.value as 'scatter' | 'line' | 'histogram' | 'heatmap')}>
                                         <option value="scatter">Scatter Plot</option>
                                         <option value="line">Line Plot</option>
                                         <option value="histogram">1D Histogram</option>
+                                        <option value="heatmap">2D Heatmap</option>
                                     </select>
                                 </div>
 
@@ -230,9 +245,9 @@ const PlotterSidebar = () => {
                                         </div>
                                         <div className="input-group input-group-sm shadow-sm">
                                             <span className="input-group-text border-0 justify-content-center" style={{ width: '65px', backgroundColor: 'var(--fv-bg)', color: 'var(--fv-text-bright)' }}><i className="bi bi-plus-minus me-1"></i> ErrX</span>
-                                            <select className="form-select border-0" style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} value={plotXErr} onChange={(e) => setPlotXErr(e.target.value)} disabled={plotType === 'histogram'}>
+                                            <select className="form-select border-0" style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} value={plotXErr} onChange={(e) => setPlotXErr(e.target.value)} disabled={plotType === 'histogram' || plotType === 'heatmap'}>
                                                 <option value="">None</option>
-                                                {plotType !== 'histogram' && tableInfo.columns.map((c: any) => <option key={c.name} value={c.name}>{c.name}</option>)}
+                                                {plotType !== 'histogram' && plotType !== 'heatmap' && tableInfo.columns.map((c: any) => <option key={c.name} value={c.name}>{c.name}</option>)}
                                             </select>
                                         </div>
                                         {/* Log X Switch */}
@@ -246,7 +261,18 @@ const PlotterSidebar = () => {
                                     <div className="col-6">
                                         <div className="input-group input-group-sm shadow-sm mb-2">
                                             <span className="input-group-text border-0 justify-content-center" style={{ width: '65px', backgroundColor: 'var(--fv-bg)', color: 'var(--fv-text-bright)' }}>Y</span>
-                                            <div className="dropdown flex-grow-1" style={{ minWidth: 0 }}>
+                                            {plotType === 'heatmap' ? (
+                                                <select
+                                                    className="form-select border-0"
+                                                    aria-label="Select Y axis"
+                                                    value={plotYs[0] || ''}
+                                                    onChange={(e) => setPlotYs(e.target.value ? [e.target.value] : [])}
+                                                    style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }}
+                                                >
+                                                    <option value="">-- Select --</option>
+                                                    {tableInfo.columns.map((column: any) => <option key={column.name} value={column.name}>{column.name}</option>)}
+                                                </select>
+                                            ) : <div className="dropdown flex-grow-1" style={{ minWidth: 0 }}>
                                                 <button
                                                     className="form-select border-0 text-start text-truncate"
                                                     type="button"
@@ -284,16 +310,16 @@ const PlotterSidebar = () => {
                                                         </li>
                                                     ))}
                                                 </ul>
-                                            </div>
+                                            </div>}
                                         </div>
                                         <div className="input-group input-group-sm shadow-sm">
                                             <span className="input-group-text border-0 justify-content-center" style={{ width: '65px', backgroundColor: 'var(--fv-bg)', color: 'var(--fv-text-bright)' }}><i className="bi bi-plus-minus me-1"></i> ErrY</span>
-                                            <select className="form-select border-0" style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} value={plotYErr} onChange={(e) => setPlotYErr(e.target.value)} disabled={plotType === 'histogram' || plotYs.length !== 1}>
+                                            <select className="form-select border-0" style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} value={plotYErr} onChange={(e) => setPlotYErr(e.target.value)} disabled={plotType === 'histogram' || plotType === 'heatmap' || plotYs.length !== 1}>
                                                 <option value="">None</option>
-                                                {plotType !== 'histogram' && tableInfo.columns.map((c: any) => <option key={c.name} value={c.name}>{c.name}</option>)}
+                                                {plotType !== 'histogram' && plotType !== 'heatmap' && tableInfo.columns.map((c: any) => <option key={c.name} value={c.name}>{c.name}</option>)}
                                             </select>
                                         </div>
-                                        {plotYs.length > 1 && (
+                                        {plotType !== 'heatmap' && plotYs.length > 1 && (
                                             <div className="form-check form-switch mt-2">
                                                 <input className="form-check-input" type="checkbox" role="switch" id="dualYAxesSwitch" checked={plotDualY} onChange={(e) => setPlotDualY(e.target.checked)} />
                                                 <label className="form-check-label" htmlFor="dualYAxesSwitch" style={{ fontSize: '0.75rem', color: 'var(--fv-text-bright)' }}>Dual Y axes</label>
@@ -318,7 +344,7 @@ const PlotterSidebar = () => {
                                                 value={plotPointSize} 
                                                 onChange={(e) => setPlotPointSize(Number(e.target.value))} 
                                                 min="1" max="10" 
-                                                disabled={plotType === 'histogram'}
+                                                disabled={plotType === 'histogram' || plotType === 'heatmap'}
                                             />
                                         </div>
                                     </div>
@@ -332,7 +358,7 @@ const PlotterSidebar = () => {
                                                 value={plotPointColor} 
                                                 onChange={(e) => setPlotPointColor(e.target.value)} 
                                                 title="Choose point color" 
-                                                disabled={plotYs.length > 1}
+                                                disabled={plotYs.length > 1 || plotType === 'heatmap'}
                                             />
                                         </div>
                                     </div>
@@ -348,6 +374,28 @@ const PlotterSidebar = () => {
                                             onChange={(e) => setPlotShowPoints(e.target.checked)}
                                         />
                                         <label className="form-check-label" htmlFor="plotShowPointsSwitch" style={{ fontSize: '0.75rem', color: 'var(--fv-text-bright)' }}>Show Points</label>
+                                    </div>
+                                )}
+
+                                {plotType === 'heatmap' && (
+                                    <div className="row g-2 mb-3 flex-shrink-0">
+                                        <div className="col-4">
+                                            <label className="form-label mb-1" htmlFor="heatmapXBins" style={{ fontSize: '0.75rem', color: 'var(--fv-text-bright)' }}>X bins</label>
+                                            <input id="heatmapXBins" aria-label="X bins" type="number" className="form-control form-control-sm border-0" min="1" max="512" value={plotBinsX} onChange={(e) => setPlotBinsX(Number(e.target.value))} style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} />
+                                        </div>
+                                        <div className="col-4">
+                                            <label className="form-label mb-1" htmlFor="heatmapYBins" style={{ fontSize: '0.75rem', color: 'var(--fv-text-bright)' }}>Y bins</label>
+                                            <input id="heatmapYBins" aria-label="Y bins" type="number" className="form-control form-control-sm border-0" min="1" max="512" value={plotBinsY} onChange={(e) => setPlotBinsY(Number(e.target.value))} style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} />
+                                        </div>
+                                        <div className="col-4">
+                                            <label className="form-label mb-1" htmlFor="heatmapColormap" style={{ fontSize: '0.75rem', color: 'var(--fv-text-bright)' }}>Colormap</label>
+                                            <select id="heatmapColormap" aria-label="Heatmap colormap" className="form-select form-select-sm border-0" value={plotColormap} onChange={(e) => setPlotColormap(e.target.value)} style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }}>
+                                                <option value="gray">Grayscale</option>
+                                                <option value="heat">Heat</option>
+                                                <option value="cool">Cool</option>
+                                                <option value="plasma">Plasma</option>
+                                            </select>
+                                        </div>
                                     </div>
                                 )}
 
@@ -419,17 +467,20 @@ const PlotterSidebar = () => {
                                 )}
                                 
                                 <div className="flex-shrink-0 rounded border d-flex flex-column shadow-sm" style={{ borderColor: 'var(--fv-border)', minHeight: '380px', backgroundColor: 'var(--fv-bg)' }}>
-                                    {plotX && (plotType === 'histogram' || (plotYs.length > 0 && plotYs.every((name) => fullPlotData[name]))) && fullPlotData[plotX] ? (
+                                    {plotReady ? (
                                         <div className="p-2 w-100">
                                             <FitsPlot 
                                                 key={theme}
                                                 xData={fullPlotData[plotX]} 
-                                                seriesData={plotType !== 'histogram' ? plotSeries : undefined}
-                                                xErrData={plotType !== 'histogram' && plotXErr ? fullPlotData[plotXErr] : undefined}
-                                                yErrData={plotType !== 'histogram' && plotYs.length === 1 && plotYErr ? fullPlotData[plotYErr] : undefined}
+                                                seriesData={plotType !== 'histogram' ? displayedSeries : undefined}
+                                                xErrData={plotType !== 'histogram' && plotType !== 'heatmap' && plotXErr ? fullPlotData[plotXErr] : undefined}
+                                                yErrData={plotType !== 'histogram' && plotType !== 'heatmap' && plotYs.length === 1 && plotYErr ? fullPlotData[plotYErr] : undefined}
                                                 xLabel={plotX} 
-                                                yLabel={plotType !== 'histogram' ? plotYs.join(', ') : 'Counts'}
+                                                yLabel={displayedYLabel}
                                                 plotType={plotType}
+                                                numBinsX={plotBinsX}
+                                                numBinsY={plotBinsY}
+                                                colormap={plotColormap}
                                                 pointSize={plotPointSize}
                                                 pointColor={plotPointColor}
                                                 showPoints={plotShowPoints}

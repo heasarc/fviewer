@@ -69,6 +69,28 @@ describe('PlotterPlugin interactions', () => {
         expect(lastProps()).toMatchObject({ plotType: 'line', showPoints: true });
     });
 
+    it('selects two heatmap axes and passes bin and colormap settings', async () => {
+        const { fitsWorker } = render();
+        await screen.findByTestId('plot');
+        fireEvent.change(screen.getByDisplayValue('Scatter Plot'), { target: { value: 'heatmap' } });
+        fireEvent.change(screen.getByLabelText('Select Y axis'), { target: { value: 'C' } });
+
+        await waitFor(() => expect(fitsWorker.readColumn).toHaveBeenCalledWith(3, 'C'));
+        await waitFor(() => expect(lastProps()).toMatchObject({
+            plotType: 'heatmap',
+            xLabel: 'A',
+            yLabel: 'C',
+            seriesData: [{ label: 'C', data: new Float64Array([3, 3]) }],
+            numBinsX: 64,
+            numBinsY: 64,
+            colormap: 'plasma'
+        }));
+        fireEvent.change(screen.getByLabelText('X bins'), { target: { value: '32' } });
+        fireEvent.change(screen.getByLabelText('Y bins'), { target: { value: '16' } });
+        fireEvent.change(screen.getByLabelText('Heatmap colormap'), { target: { value: 'cool' } });
+        expect(lastProps()).toMatchObject({ numBinsX: 32, numBinsY: 16, colormap: 'cool' });
+    });
+
     it('overlays selected Y columns and enables dual Y axes', async () => {
         const { fitsWorker } = render();
         await screen.findByTestId('plot');
