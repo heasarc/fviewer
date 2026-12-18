@@ -37,7 +37,7 @@ const PlotterSidebar = () => {
     const [plotY, setPlotY] = useState<string>('');
     const [plotXErr, setPlotXErr] = useState<string>('');
     const [plotYErr, setPlotYErr] = useState<string>('');
-    const [plotType, setPlotType] = useState<'scatter' | 'histogram'>('scatter');
+    const [plotType, setPlotType] = useState<'scatter' | 'line' | 'histogram'>('scatter');
     const [fullPlotData, setFullPlotData] = useState<Record<string, any>>({});
     const fetchedPlotColumns = useRef<Set<string>>(new Set());
     
@@ -45,6 +45,7 @@ const PlotterSidebar = () => {
     const [plotPointColor, setPlotPointColor] = useState<string>(() =>
         getComputedStyle(document.documentElement).getPropertyValue('--fv-accent').trim() || '#7ec8e3'
     );
+    const [plotShowPoints, setPlotShowPoints] = useState(false);
     const [plotSubsetMode, setPlotSubsetMode] = useState<'all' | 'range' | 'random'>('all');
     const [plotSubsetStart, setPlotSubsetStart] = useState<number>(0);
     const [plotSubsetEnd, setPlotSubsetEnd] = useState<number>(10000);
@@ -191,8 +192,9 @@ const PlotterSidebar = () => {
                             <>
                                 <div className="input-group input-group-sm mb-2 shadow-sm flex-shrink-0">
                                     <span className="input-group-text border-0" style={{ backgroundColor: 'var(--fv-bg)', color: 'var(--fv-text-bright)' }}><i className="bi bi-bar-chart"></i></span>
-                                    <select className="form-select border-0 fw-bold" style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} value={plotType} onChange={(e) => setPlotType(e.target.value as 'scatter' | 'histogram')}>
+                                    <select className="form-select border-0 fw-bold" style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} value={plotType} onChange={(e) => setPlotType(e.target.value as 'scatter' | 'line' | 'histogram')}>
                                         <option value="scatter">Scatter Plot</option>
+                                        <option value="line">Line Plot</option>
                                         <option value="histogram">1D Histogram</option>
                                     </select>
                                 </div>
@@ -249,7 +251,7 @@ const PlotterSidebar = () => {
                                         </div>
                                     </div>
                                 </div>
-                                {/* Styling Selectors (Size & Color) */}
+                                {/* Styling Selectors */}
                                 <div className="row g-2 mb-3 flex-shrink-0">
                                     <div className="col-6">
                                         <div className="input-group input-group-sm shadow-sm">
@@ -279,6 +281,19 @@ const PlotterSidebar = () => {
                                         </div>
                                     </div>
                                 </div>
+                                {plotType === 'line' && (
+                                    <div className="form-check form-switch mb-3 flex-shrink-0">
+                                        <input
+                                            className="form-check-input"
+                                            type="checkbox"
+                                            role="switch"
+                                            id="plotShowPointsSwitch"
+                                            checked={plotShowPoints}
+                                            onChange={(e) => setPlotShowPoints(e.target.checked)}
+                                        />
+                                        <label className="form-check-label" htmlFor="plotShowPointsSwitch" style={{ fontSize: '0.75rem', color: 'var(--fv-text-bright)' }}>Show Points</label>
+                                    </div>
+                                )}
 
                                 {/* Data Subset Selectors */}
                                 <div className="input-group input-group-sm shadow-sm mb-2 flex-shrink-0">
@@ -353,14 +368,15 @@ const PlotterSidebar = () => {
                                             <FitsPlot 
                                                 key={theme}
                                                 xData={fullPlotData[plotX]} 
-                                                yData={plotType === 'scatter' && plotY ? fullPlotData[plotY] : undefined} 
-                                                xErrData={plotType === 'scatter' && plotXErr ? fullPlotData[plotXErr] : undefined}
-                                                yErrData={plotType === 'scatter' && plotYErr ? fullPlotData[plotYErr] : undefined}
+                                                yData={plotType !== 'histogram' && plotY ? fullPlotData[plotY] : undefined}
+                                                xErrData={plotType !== 'histogram' && plotXErr ? fullPlotData[plotXErr] : undefined}
+                                                yErrData={plotType !== 'histogram' && plotYErr ? fullPlotData[plotYErr] : undefined}
                                                 xLabel={plotX} 
-                                                yLabel={plotType === 'scatter' ? plotY : 'Counts'} 
+                                                yLabel={plotType !== 'histogram' ? plotY : 'Counts'}
                                                 plotType={plotType}
                                                 pointSize={plotPointSize}
                                                 pointColor={plotPointColor}
+                                                showPoints={plotShowPoints}
                                                 subsetMode={plotSubsetMode}
                                                 subsetRange={[plotSubsetStart, plotSubsetEnd]}
                                                 subsetRandomN={plotSubsetRandomN}

@@ -17,6 +17,43 @@ describe('FitsPlot', () => {
         expect(legend(container)).toContain('R');
     });
 
+    it('renders a line plot with optional points and error bars', () => {
+        const xData = seq(10);
+        const yData = seq(10, i => i * i);
+        const yErrData = seq(10, () => 1);
+        const { container, rerender } = render(
+            <FitsPlot
+                xData={xData}
+                yData={yData}
+                yErrData={yErrData}
+                xLabel="T"
+                yLabel="R"
+                plotType="line"
+                pointColor="#f00"
+            />
+        );
+        expect(hasCanvas(container)).toBe(true);
+        expect(title(container)).toBe('R vs T');
+        expect(legend(container)).toContain('Y-Err');
+        const plot = container.querySelector('.uplot');
+
+        rerender(
+            <FitsPlot
+                xData={xData}
+                yData={yData}
+                yErrData={yErrData}
+                xLabel="T"
+                yLabel="R"
+                plotType="line"
+                pointColor="#00f"
+                pointSize={5}
+                showPoints
+            />
+        );
+        expect(container.querySelector('.uplot')).toBe(plot);
+        expect(container.querySelectorAll('.uplot')).toHaveLength(1);
+    });
+
     it('uses a custom title and falls back to "Counts" as the y label', () => {
         const { container } = render(<FitsPlot xData={seq(5)} yData={seq(5)} xLabel="X" title="Mine" />);
         expect(title(container)).toBe('Mine');

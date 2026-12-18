@@ -55,6 +55,16 @@ describe('PlotterPlugin interactions', () => {
         expect(lastProps()).toMatchObject({ plotType: 'histogram', yLabel: 'Counts', yData: undefined });
     });
 
+    it('supports line plots and toggling point markers', async () => {
+        render();
+        await screen.findByTestId('plot');
+        fireEvent.change(screen.getByDisplayValue('Scatter Plot'), { target: { value: 'line' } });
+        expect(lastProps()).toMatchObject({ plotType: 'line', yLabel: 'B', showPoints: false });
+
+        fireEvent.click(screen.getByLabelText('Show Points'));
+        expect(lastProps()).toMatchObject({ plotType: 'line', showPoints: true });
+    });
+
     it('passes axis, error-bar, style and log options through', async () => {
         render();
         await screen.findByTestId('plot');

@@ -14,10 +14,11 @@ interface FitsPlotProps {
     xLabel: string;
     yLabel?: string;
     title?: string;
-    plotType?: 'scatter' | 'histogram';
+    plotType?: 'scatter' | 'line' | 'histogram';
     numBins?: number;
     pointSize?: number;
     pointColor?: string;
+    showPoints?: boolean;
     subsetMode?: 'all' | 'range' | 'random';
     subsetRange?: [number, number];
     subsetRandomN?: number;
@@ -28,12 +29,18 @@ interface FitsPlotProps {
 export const FitsPlot: React.FC<FitsPlotProps> = ({ 
     xData, yData, xErrData, yErrData, xLabel, yLabel, title, 
     plotType = 'scatter', numBins = 50,
-    pointSize, pointColor,
+    pointSize, pointColor, showPoints = false,
     subsetMode = 'all', subsetRange = [0, 10000], subsetRandomN = 10000,
     logX = false, logY = false
 }) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const plotRef = useRef<uPlot | null>(null);
+    const styleRef = useRef({ pointSize, pointColor, showPoints });
+    const appliedStyleRef = useRef({ pointSize, pointColor, showPoints, plotType });
+
+    useEffect(() => {
+        styleRef.current = { pointSize, pointColor, showPoints };
+    }, [pointColor, pointSize, showPoints]);
 
     useEffect(() => {
         if (!containerRef.current || !xData || xData.length === 0) return;
@@ -44,22 +51,41 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
         let finalYErr: number[] | null = null;
         let actualYLabel = yLabel || 'Counts';
         
-        const hasYErr = plotType === 'scatter' && yErrData && yErrData.length === xData.length;
-        const hasXErr = plotType === 'scatter' && xErrData && xErrData.length === xData.length;
+        const hasYErr = plotType !== 'histogram' && yErrData && yErrData.length === xData.length;
+        const hasXErr = plotType !== 'histogram' && xErrData && xErrData.length === xData.length;
 
         const yErrIdx = hasYErr ? 2 : -1;
         const xErrIdx = hasXErr ? (hasYErr ? 3 : 2) : -1;
 
-        // --- CUSTOM UPLOT 2D ERROR BAR BUILDER ---
-        const errorBarBuilder = (u: uPlot, seriesIdx: number, idx0: number, idx1: number) => {
-            uPlot.orient(u, seriesIdx, (series, dataX, dataY, scaleX, scaleY, valToPosX, valToPosY, xOff, yOff, xDim, yDim) => {
+        const drawErrorBars = (u: uPlot, seriesIdx: number) => {
+            const xValues = u.data[0] as number[];
+            const xMin = u.scales.x.min ?? -Infinity;
+            const xMax = u.scales.x.max ?? Infinity;
+            let low = 0;
+            let high = xValues.length;
+            while (low < high) {
+                const mid = (low + high) >>> 1;
+                if (xValues[mid] < xMin) low = mid + 1;
+                else high = mid;
+            }
+            const idx0 = low;
+            high = xValues.length;
+            while (low < high) {
+                const mid = (low + high) >>> 1;
+                if (xValues[mid] <= xMax) low = mid + 1;
+                else high = mid;
+            }
+            const idx1 = low - 1;
+            if (idx0 > idx1) return;
+
+            uPlot.orient(u, seriesIdx, (_series, dataX, dataY, scaleX, scaleY, valToPosX, valToPosY, xOff, yOff, xDim, yDim) => {
                 const ctx = u.ctx;
                 ctx.lineWidth = 1;
-                ctx.strokeStyle = series.stroke as string;
+                ctx.strokeStyle = styleRef.current.pointColor || '#7ec8e3';
                 ctx.beginPath();
 
-                const yErr = yErrIdx > -1 ? u.data[yErrIdx] : null;
-                const xErr = xErrIdx > -1 ? u.data[xErrIdx] : null;
+                const yErr = yErrIdx > -1 ? u.data[yErrIdx] as number[] : null;
+                const xErr = xErrIdx > -1 ? u.data[xErrIdx] as number[] : null;
 
                 for (let i = idx0; i <= idx1; i++) {
                     // TypeScript Fix: Extract to constants so the type checker can safely narrow them!
@@ -73,7 +99,7 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
 
                     if (yErr) {
                         const yE = yErr[i];
-                        if (yE != null) {
+                        if (yE != null && Number.isFinite(yE)) {
                             const yMin = Math.round(valToPosY(yVal - yE, scaleY, yDim, yOff));
                             const yMax = Math.round(valToPosY(yVal + yE, scaleY, yDim, yOff));
                             ctx.moveTo(cx, yMin); ctx.lineTo(cx, yMax);
@@ -84,7 +110,7 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
 
                     if (xErr) {
                         const xE = xErr[i];
-                        if (xE != null) {
+                        if (xE != null && Number.isFinite(xE)) {
                             const xMin = Math.round(valToPosX(xVal - xE, scaleX, xDim, xOff));
                             const xMax = Math.round(valToPosX(xVal + xE, scaleX, xDim, xOff));
                             ctx.moveTo(xMin, cy); ctx.lineTo(xMax, cy);
@@ -95,18 +121,17 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
                 }
                 ctx.stroke();
             });
-            return null; 
         };
 
         // --- CUSTOM UPLOT HIGH-PERFORMANCE SCATTER BUILDER ---
         const scatterPathBuilder = (u: uPlot, seriesIdx: number, idx0: number, idx1: number) => {
             uPlot.orient(u, seriesIdx, (_series, dataX, dataY, scaleX, scaleY, valToPosX, valToPosY, xOff, yOff, xDim, yDim) => {
                 const ctx = u.ctx;
-                ctx.fillStyle = pointColor as string; 
+                ctx.fillStyle = styleRef.current.pointColor || '#7ec8e3';
                 ctx.beginPath();
                 
                 // Use the user's size, or fallback to the massive dataset optimization
-                const size = pointSize || (isMassive ? 1 : 2);
+                const size = styleRef.current.pointSize || (isMassive ? 1 : 2);
                 const offset = Math.floor(size / 2);
 
                 for (let i = idx0; i <= idx1; i++) {
@@ -237,6 +262,7 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
         const bgColor = computedStyle.getPropertyValue('--fv-bg').trim() || '#1c1f2e';
 
         const isMassive = finalX.length > 10000;
+        const seriesColor = pointColor || '#7ec8e3';
 
         const axisConfig: uPlot.Axis = { stroke: textColor, grid: { show: true, stroke: gridColor, width: 1 }, ticks: { show: true, stroke: gridColor, width: 1 } };
 
@@ -244,16 +270,19 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
             {}, // X-axis
             {
                 label: actualYLabel, 
-                stroke: pointColor, 
-                fill: pointColor + '40',
+                stroke: seriesColor,
+                fill: `${seriesColor}40`,
                 // Use our custom builders for scatter, or uPlot's built-in stepped path for histograms
-                paths: plotType === 'histogram' 
-                    ? uPlot.paths.stepped!({ align: 1 }) 
-                    : (hasYErr || hasXErr ? errorBarBuilder : scatterPathBuilder),
+                paths: plotType === 'histogram'
+                    ? uPlot.paths.stepped!({ align: 1 })
+                    : plotType === 'scatter' ? scatterPathBuilder : undefined,
                 
-                // Disable uPlot's default point rendering entirely, 
-                // because our custom path builders draw the points much faster!
-                points: { show: false } 
+                points: {
+                    show: plotType === 'line' && showPoints,
+                    size: pointSize || 2,
+                    fill: seriesColor,
+                    stroke: seriesColor
+                }
             }
         ];
 
@@ -280,6 +309,9 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
                 init: [(u: uPlot) => {
                     u.root.style.backgroundColor = bgColor;
                     u.root.style.color = textColor;
+                }],
+                drawSeries: [(u: uPlot, seriesIdx: number) => {
+                    if (seriesIdx === 1 && (hasYErr || hasXErr)) drawErrorBars(u, seriesIdx);
                 }]
             }
         };
@@ -289,6 +321,7 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
         if (hasXErr) alignedData.push(finalXErr!);
 
         plotRef.current = new uPlot(opts, alignedData, containerRef.current);
+        appliedStyleRef.current = { pointSize, pointColor, showPoints, plotType };
 
         const handleResize = () => {
             if (plotRef.current && containerRef.current) plotRef.current.setSize({ width: containerRef.current.clientWidth, height: 350 });
@@ -301,9 +334,34 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
         };
     }, [
         xData, yData, xErrData, yErrData, xLabel, yLabel, title, plotType, numBins,
-        pointSize, pointColor, subsetMode, subsetRange[0], subsetRange[1], subsetRandomN,
+        subsetMode, subsetRange[0], subsetRange[1], subsetRandomN,
         logX, logY
     ]);
+
+    useEffect(() => {
+        const plot = plotRef.current;
+        if (!plot) return;
+        const appliedStyle = appliedStyleRef.current;
+        if (
+            appliedStyle.pointColor === pointColor &&
+            appliedStyle.pointSize === pointSize &&
+            appliedStyle.showPoints === showPoints &&
+            appliedStyle.plotType === plotType
+        ) return;
+
+        const series = plot.series[1];
+        const seriesColor = pointColor || '#7ec8e3';
+        series.stroke = () => seriesColor;
+        series.fill = () => `${seriesColor}40`;
+        if (series.points) {
+            series.points.show = () => plotType === 'line' && showPoints;
+            series.points.size = pointSize || 2;
+            series.points.fill = () => seriesColor;
+            series.points.stroke = () => seriesColor;
+        }
+        appliedStyleRef.current = { pointSize, pointColor, showPoints, plotType };
+        plot.redraw(false);
+    }, [pointColor, pointSize, plotType, showPoints]);
 
     return <div className="w-100 h-100 d-flex justify-content-center align-items-center" ref={containerRef} />;
 };
