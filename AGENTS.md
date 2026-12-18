@@ -36,9 +36,9 @@ frontend/                   # React/TypeScript frontend
       CommandRegistry.tsx    # Decoupled WebSocket command routing (register/unregister/execute)
       PluginManager.tsx      # UI extension slot system (registerUI / ExtensionSlot component)
     components/
-      FitsImage.tsx          # Canvas-based FITS renderer with CSS transforms and SVG overlay
+      FitsImage.tsx          # Canvas FITS renderer, image colorbar, and manual contrast/bias controls
       VirtualTable.tsx       # Zero-dependency virtualized grid for massive binary tables
-      FitsPlot.tsx           # uPlot-based 2D scatter / 1D histogram
+      FitsPlot.tsx           # uPlot scatter, line, histogram, heatmap, and CDF plots
       RegionOverlay.tsx      # SVG overlay for region drawing/dragging on the canvas
       VectorModal.tsx        # DOM-virtualized popup for multi-dim array cells
       FitsHeaderModal.tsx    # FITS header viewer/editor modal
@@ -58,7 +58,8 @@ frontend/                   # React/TypeScript frontend
       vo.worker.ts           # Thin Web Worker wrapper for vo.core
       vo.core.ts             # VOTable processing logic (wraps cds-votable-rust WASM)
     utils/
-      colormaps.ts           # Procedural colormap LUTs (Gray, Heat, Cool, Plasma)
+      colormaps.ts           # Shared colormap options and procedural DS9-inspired RGB LUTs
+      cdf.ts                 # Cumulative and complementary distribution data preparation
       stretches.ts           # Pixel stretch functions (Linear, Log, Sqrt, ASINH)
       regionUtils.ts         # DS9 region format parser/serializer + WCS conversion
 
@@ -131,6 +132,8 @@ frontend/src/plugins/NamePlugin.tsx
 3. **Registration in main.tsx** — import and call `initNamePlugin()` before `createRoot`.
 
 **Existing plugins:** PlotterPlugin, HDUExplorerPlugin, HeaderEditorPlugin, ServerFilePlugin, ImageControlPlugin, RegionToolbarPlugin, TransformPlugin, DataCubePlugin, ZoomPlugin, TAPQueryPlugin, ChecksumPlugin.
+
+`PlotterPlugin` supports scatter, line, histogram, multi-series, heatmap, and CDF/CCDF plots. Heatmaps bin two selected columns into a bounded grid. `FitsImage` shows a responsive colorbar; right-drag changes contrast and bias without changing its data limits, and its reset button restores the transfer curve.
 
 ### Available Extension Slots
 

@@ -92,7 +92,8 @@ print("Current Colormap:", viewer.get_colormap())
 
 # Apply a new stretch and colormap
 viewer.set_stretch("log")
-viewer.set_colormap("plasma") # Options: 'gray', 'heat', 'cool', 'plasma'
+viewer.set_colormap("plasma") # Options: 'gray', 'heat', 'cool', 'rainbow', 'standard', 'aips0',
+                              #          'bb', 'blue', 'green', 'red', 'hsv', 'plasma'
 ```
 
 ### 4. Programmatic Regions
@@ -133,7 +134,9 @@ If you prefer to work manually, the FViewer UI is designed like a compact Deskto
 * **Left Sidebar (HDU List):** Shows all extensions in your FITS file. Clicking an `IMAGE` extension opens the image viewer. Clicking a `BINTABLE` extension opens the massive-scale Virtual Table.
 * **Image Viewer:** 
   * **Pan/Zoom:** Use your mouse wheel to zoom in/out natively. Click and drag to pan around the image.
+  * **Colorbar and manual stretch:** The intensity colorbar appears beside the image, or below it on narrow screens. Right-drag horizontally to adjust bias and vertically to adjust contrast; the colorbar limits stay fixed while its color transitions move. Use the reset button on the colorbar to restore the selected stretch.
   * **Regions:** Use the `Regions` dropdown to select drawing tools (Circle, Box, Ellipse, Annulus). Click and drag on the image to draw. Select a region and press `Delete` to remove it.
   * **Status Bar:** Look at the bottom of the screen to see real-time Pixel coordinates, Flux values, and WCS (RA/Dec) coordinates.
 * **Virtual Table:** Double-click any cell to edit it. The table uses lazy-loading, meaning you can scroll through millions of rows instantly without crashing your browser.
-* **Right Sidebar (Plotter):** Toggle the plotter using the top menu to create interactive 1D Histograms and 2D Scatter plots based on your table data or image regions.
+* **Right Sidebar (Plotter):** Toggle the plotter using the top menu to create scatter and line plots, 1D histograms, 2D heatmaps, and cumulative/complementary cumulative distribution plots from table columns. Overlay multiple Y columns with an optional second Y axis.
+  Heatmaps offer adjustable X/Y bins and the available colormaps; image regions can still be used for pixel-intensity histograms.
