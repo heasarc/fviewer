@@ -5,6 +5,10 @@ import { pluginManager } from '../core/PluginManager';
 import { FitsPlot, PLOT_SERIES_COLORS, type FitsPlotSeries } from '../components/FitsPlot';
 import { COLORMAP_OPTIONS } from '../utils/colormaps';
 
+const ROW_NUMBER_COLUMN = '__fviewer_row_number__';
+const ROW_NUMBER_LABEL = 'Row Number';
+const getPlotColumnLabel = (name: string) => name === ROW_NUMBER_COLUMN ? ROW_NUMBER_LABEL : name;
+
 // --- 1. The Toggle Button (Goes in the Menubar) ---
 const PlotterToggleButton = () => {
     const { isPlotterOpen, setIsPlotterOpen } = useCore();
@@ -60,12 +64,17 @@ const PlotterSidebar = () => {
     const [plotLogX, setPlotLogX] = useState<boolean>(false);
     const [plotLogY, setPlotLogY] = useState<boolean>(false);
     const selectedYKey = plotYs.join('\0');
+    const plotColumns = plotType === 'scatter' || plotType === 'line' || plotType === 'heatmap'
+        ? [...(tableInfo?.columns ?? []), { name: ROW_NUMBER_COLUMN, label: ROW_NUMBER_LABEL }]
+        : tableInfo?.columns ?? [];
     const plotSeries = useMemo<FitsPlotSeries[]>(() => plotYs
         .filter((name) => fullPlotData[name])
         .map((name) => {
-            const columnIndex = tableInfo?.columns.findIndex((column: any) => column.name === name) ?? 0;
+            const columnIndex = name === ROW_NUMBER_COLUMN
+                ? tableInfo?.columns.length ?? 0
+                : tableInfo?.columns.findIndex((column: any) => column.name === name) ?? 0;
             return {
-                label: name,
+                label: getPlotColumnLabel(name),
                 data: fullPlotData[name],
                 ...(plotYs.length > 1 ? { color: PLOT_SERIES_COLORS[Math.max(0, columnIndex) % PLOT_SERIES_COLORS.length] } : {})
             };
@@ -88,7 +97,7 @@ const PlotterSidebar = () => {
         ].filter(Boolean);
         
         columnsToFetch.forEach(async (colName) => {
-            if (!colName || fetchedPlotColumns.current.has(colName)) return; 
+            if (!colName || colName === ROW_NUMBER_COLUMN || fetchedPlotColumns.current.has(colName)) return;
             fetchedPlotColumns.current.add(colName);
 
             const colIndex = tableInfo.columns.findIndex((c: any) => c.name === colName) + 1;
@@ -155,14 +164,28 @@ const PlotterSidebar = () => {
 
     // When tableInfo changes (a new HDU is loaded), reset the default axes!
     useEffect(() => {
+        if (tableInfo) {
+            setFullPlotData({
+                [ROW_NUMBER_COLUMN]: Float64Array.from(
+                    { length: tableInfo.numRows },
+                    (_, index) => index + 1
+                )
+            });
+            fetchedPlotColumns.current.clear();
+        }
+
         if (tableInfo && tableInfo.numCols >= 2) {
             setPlotX(tableInfo.columns[0].name);
             setPlotYs([tableInfo.columns[1].name]);
             setPlotXErr('');
             setPlotYErr('');
             setPlotDualY(false);
-            setFullPlotData({});
-            fetchedPlotColumns.current.clear();
+        } else if (tableInfo?.numCols === 1) {
+            setPlotX(ROW_NUMBER_COLUMN);
+            setPlotYs([tableInfo.columns[0].name]);
+            setPlotXErr('');
+            setPlotYErr('');
+            setPlotDualY(false);
         }
     }, [tableInfo]);
 
@@ -177,7 +200,7 @@ const PlotterSidebar = () => {
         ? 'Counts'
         : plotType === 'cdf'
             ? complementaryCdf ? 'Complementary Fraction' : 'Cumulative Fraction'
-        : plotType === 'heatmap' ? plotYs[0] : plotYs.join(', ');
+        : plotType === 'heatmap' ? getPlotColumnLabel(plotYs[0]) : plotYs.map(getPlotColumnLabel).join(', ');
 
     // Return the actual UI (The resizer handle AND the Sidebar)
     return (
@@ -228,7 +251,14 @@ const PlotterSidebar = () => {
                             <>
                                 <div className="input-group input-group-sm mb-2 shadow-sm flex-shrink-0">
                                     <span className="input-group-text border-0" style={{ backgroundColor: 'var(--fv-bg)', color: 'var(--fv-text-bright)' }}><i className="bi bi-bar-chart"></i></span>
-                                    <select className="form-select border-0 fw-bold" style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} value={plotType} onChange={(e) => setPlotType(e.target.value as 'scatter' | 'line' | 'histogram' | 'heatmap' | 'cdf')}>
+                                    <select className="form-select border-0 fw-bold" style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} value={plotType} onChange={(e) => {
+                                        const nextPlotType = e.target.value as typeof plotType;
+                                        setPlotType(nextPlotType);
+                                        if (nextPlotType !== 'scatter' && nextPlotType !== 'line' && nextPlotType !== 'heatmap'
+                                            && plotX === ROW_NUMBER_COLUMN) {
+                                            setPlotX(tableInfo.columns[0]?.name ?? '');
+                                        }
+                                    }}>
                                         <option value="scatter">Scatter Plot</option>
                                         <option value="line">Line Plot</option>
                                         <option value="histogram">1D Histogram</option>
@@ -245,7 +275,11 @@ const PlotterSidebar = () => {
                                             <span className="input-group-text border-0 justify-content-center" style={{ width: '65px', backgroundColor: 'var(--fv-bg)', color: 'var(--fv-text-bright)' }}>X</span>
                                             <select className="form-select border-0" style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} value={plotX} onChange={(e) => setPlotX(e.target.value)}>
                                                 <option value="">-- Select --</option>
-                                                {tableInfo.columns.map((c: any) => <option key={c.name} value={c.name}>{c.name}</option>)}
+                                                {plotColumns.map((column: any) => (
+                                                    <option key={column.name} value={column.name}>
+                                                        {getPlotColumnLabel(column.name)}
+                                                    </option>
+                                                ))}
                                             </select>
                                         </div>
                                         <div className="input-group input-group-sm shadow-sm">
@@ -279,7 +313,11 @@ const PlotterSidebar = () => {
                                                     style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }}
                                                 >
                                                     <option value="">-- Select --</option>
-                                                    {tableInfo.columns.map((column: any) => <option key={column.name} value={column.name}>{column.name}</option>)}
+                                                    {plotColumns.map((column: any) => (
+                                                        <option key={column.name} value={column.name}>
+                                                            {getPlotColumnLabel(column.name)}
+                                                        </option>
+                                                    ))}
                                                 </select>
                                             ) : <div className="dropdown flex-grow-1" style={{ minWidth: 0 }}>
                                                 <button
@@ -291,22 +329,22 @@ const PlotterSidebar = () => {
                                                     disabled={plotType === 'histogram'}
                                                     style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }}
                                                 >
-                                                    {plotYs.length > 1 ? `${plotYs.length} selected` : plotYs[0] || 'Select Y columns'}
+                                                    {plotYs.length > 1 ? `${plotYs.length} selected` : plotYs[0] ? getPlotColumnLabel(plotYs[0]) : 'Select Y columns'}
                                                 </button>
                                                 <ul className="dropdown-menu fv-dropdown-menu shadow position-absolute overflow-auto w-100" style={{ maxHeight: '40vh' }}>
-                                                    {tableInfo.columns.map((c: any, index: number) => (
+                                                    {plotColumns.map((c: any, index: number) => (
                                                         <li key={c.name}>
                                                             <label className="dropdown-item fv-dropdown-item">
                                                                 <input
                                                                     className="form-check-input m-0"
                                                                     type="checkbox"
-                                                                    aria-label={`Y series ${c.name}`}
+                                                                    aria-label={`Y series ${getPlotColumnLabel(c.name)}`}
                                                                     checked={plotYs.includes(c.name)}
                                                                     onChange={(e) => setPlotYs((current) => e.target.checked
                                                                         ? [...current, c.name]
                                                                         : current.filter((name) => name !== c.name))}
                                                                 />
-                                                                <span className="flex-grow-1">{c.name}</span>
+                                                                <span className="flex-grow-1">{getPlotColumnLabel(c.name)}</span>
                                                                 <span style={{
                                                                     width: '0.65rem',
                                                                     height: '0.65rem',
@@ -495,7 +533,7 @@ const PlotterSidebar = () => {
                                                 seriesData={plotType !== 'histogram' && plotType !== 'cdf' ? displayedSeries : undefined}
                                                 xErrData={plotType !== 'histogram' && plotType !== 'heatmap' && plotType !== 'cdf' && plotXErr ? fullPlotData[plotXErr] : undefined}
                                                 yErrData={plotType !== 'histogram' && plotType !== 'heatmap' && plotType !== 'cdf' && plotYs.length === 1 && plotYErr ? fullPlotData[plotYErr] : undefined}
-                                                xLabel={plotX} 
+                                                xLabel={getPlotColumnLabel(plotX)}
                                                 yLabel={displayedYLabel}
                                                 plotType={plotType}
                                                 complementaryCdf={complementaryCdf}

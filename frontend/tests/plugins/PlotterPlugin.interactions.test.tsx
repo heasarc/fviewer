@@ -31,6 +31,21 @@ describe('PlotterPlugin interactions', () => {
         expect(lastProps()).toMatchObject({ xLabel: 'A', yLabel: 'B', plotType: 'scatter', subsetMode: 'all' });
     });
 
+    it('defaults a one-column table to plotting its values against row number', async () => {
+        const { fitsWorker } = render({
+            tableInfo: { numRows: 3, numCols: 1, columns: [{ name: 'VALUE' }] }
+        });
+        await waitFor(() => expect(screen.getByTestId('plot')).toBeInTheDocument());
+
+        expect(lastProps()).toMatchObject({
+            xLabel: 'Row Number',
+            yLabel: 'VALUE',
+            plotType: 'scatter'
+        });
+        expect(lastProps().xData).toEqual(new Float64Array([1, 2, 3]));
+        expect(fitsWorker.readColumn).toHaveBeenCalledWith(1, 'VALUE');
+    });
+
     it('uses the VO worker for votables, even without an HDU', async () => {
         const { fitsWorker, voWorker } = render({ activeDataType: 'votable', activeHdu: null });
         await waitFor(() => expect(voWorker.readColumn).toHaveBeenCalledTimes(2));
@@ -59,6 +74,16 @@ describe('PlotterPlugin interactions', () => {
         expect(lastProps().seriesData).toBeUndefined();
     });
 
+    it.each(['histogram', 'cdf'] as const)('resets row-number X when switching to %s', async (plotType) => {
+        render();
+        await screen.findByTestId('plot');
+        fireEvent.change(screen.getAllByRole('combobox')[1], { target: { value: '__fviewer_row_number__' } });
+        fireEvent.change(screen.getByDisplayValue('Scatter Plot'), { target: { value: plotType } });
+
+        expect(screen.getAllByRole('combobox')[1]).toHaveValue('A');
+        expect(lastProps()).toMatchObject({ plotType, xLabel: 'A' });
+    });
+
     it('supports line plots and toggling point markers', async () => {
         render();
         await screen.findByTestId('plot');
@@ -67,6 +92,30 @@ describe('PlotterPlugin interactions', () => {
 
         fireEvent.click(screen.getByLabelText('Show Points'));
         expect(lastProps()).toMatchObject({ plotType: 'line', showPoints: true });
+    });
+
+    it.each(['scatter', 'line'] as const)('plots the row number as an axis and series in %s plots', async (plotType) => {
+        const { fitsWorker } = render();
+        await screen.findByTestId('plot');
+        if (plotType === 'line') {
+            fireEvent.change(screen.getByDisplayValue('Scatter Plot'), { target: { value: 'line' } });
+        }
+
+        const rowNumberColumn = '__fviewer_row_number__';
+        fireEvent.change(screen.getAllByRole('combobox')[1], { target: { value: rowNumberColumn } });
+        fireEvent.click(screen.getByLabelText('Select Y series'));
+        fireEvent.click(screen.getByLabelText('Y series Row Number'));
+
+        await waitFor(() => expect(lastProps()).toMatchObject({
+            plotType,
+            xLabel: 'Row Number',
+            seriesData: [
+                { label: 'B' },
+                { label: 'Row Number', data: Float64Array.from({ length: 100 }, (_, index) => index + 1) }
+            ]
+        }));
+        expect(lastProps().xData).toEqual(Float64Array.from({ length: 100 }, (_, index) => index + 1));
+        expect(fitsWorker.readColumn).toHaveBeenCalledTimes(2);
     });
 
     it('selects two heatmap axes and passes bin and colormap settings', async () => {
@@ -89,6 +138,26 @@ describe('PlotterPlugin interactions', () => {
         fireEvent.change(screen.getByLabelText('Y bins'), { target: { value: '16' } });
         fireEvent.change(screen.getByLabelText('Heatmap colormap'), { target: { value: 'cool' } });
         expect(lastProps()).toMatchObject({ numBinsX: 32, numBinsY: 16, colormap: 'cool' });
+    });
+
+    it('allows row numbers on either axis in 2D heatmaps', async () => {
+        const { fitsWorker } = render();
+        await screen.findByTestId('plot');
+        fireEvent.change(screen.getByDisplayValue('Scatter Plot'), { target: { value: 'heatmap' } });
+        fireEvent.change(screen.getAllByRole('combobox')[1], { target: { value: '__fviewer_row_number__' } });
+        fireEvent.change(screen.getByLabelText('Select Y axis'), { target: { value: '__fviewer_row_number__' } });
+
+        await waitFor(() => expect(lastProps()).toMatchObject({
+            plotType: 'heatmap',
+            xLabel: 'Row Number',
+            yLabel: 'Row Number',
+            seriesData: [{
+                label: 'Row Number',
+                data: Float64Array.from({ length: 100 }, (_, index) => index + 1)
+            }]
+        }));
+        expect(lastProps().xData).toEqual(Float64Array.from({ length: 100 }, (_, index) => index + 1));
+        expect(fitsWorker.readColumn).toHaveBeenCalledTimes(2);
     });
 
     it('plots a CDF from the selected X column and toggles its complement', async () => {
