@@ -54,6 +54,60 @@ describe('FitsPlot', () => {
         expect(container.querySelectorAll('.uplot')).toHaveLength(1);
     });
 
+    it('overlays multiple line series with a shared X axis and dual Y axes', () => {
+        const { container } = render(
+            <FitsPlot
+                xData={seq(10)}
+                seriesData={[
+                    { label: 'Flux', data: seq(10, i => i + 1), color: '#f00' },
+                    { label: 'Temperature', data: seq(10, i => (i + 1) * 100), color: '#00f' },
+                ]}
+                xLabel="Time"
+                plotType="line"
+                dualY
+            />
+        );
+        expect(hasCanvas(container)).toBe(true);
+        expect(title(container)).toBe('2 Series vs Time');
+        expect(legend(container)).toContain('Flux');
+        expect(legend(container)).toContain('Temperature');
+        expect(container.querySelectorAll('.u-axis')).toHaveLength(3);
+    });
+
+    it('avoids empty Y scales when log filtering removes a series', () => {
+        const { container } = render(
+            <FitsPlot
+                xData={seq(3, i => i + 1)}
+                seriesData={[
+                    { label: 'Flux', data: [2, 3, 4], color: '#f00' },
+                    { label: 'Background', data: [0, -1, -2], color: '#00f' },
+                ]}
+                xLabel="Time"
+                plotType="line"
+                dualY
+                logY
+            />
+        );
+        expect(hasCanvas(container)).toBe(true);
+        expect(container.querySelectorAll('.u-axis')).toHaveLength(2);
+
+        cleanup();
+        const empty = render(
+            <FitsPlot
+                xData={seq(3, i => i + 1)}
+                seriesData={[
+                    { label: 'Flux', data: [0, -3, -4], color: '#f00' },
+                    { label: 'Background', data: [0, -1, -2], color: '#00f' },
+                ]}
+                xLabel="Time"
+                plotType="line"
+                dualY
+                logY
+            />
+        );
+        expect(hasCanvas(empty.container)).toBe(false);
+    });
+
     it('uses a custom title and falls back to "Counts" as the y label', () => {
         const { container } = render(<FitsPlot xData={seq(5)} yData={seq(5)} xLabel="X" title="Mine" />);
         expect(title(container)).toBe('Mine');

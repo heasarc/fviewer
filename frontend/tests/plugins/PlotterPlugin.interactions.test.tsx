@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { screen, fireEvent, cleanup, waitFor, act } from '@testing-library/react';
+import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 import { initPlotterPlugin } from '../../src/plugins/PlotterPlugin';
 import { renderPluginSlot } from '../utils/PluginTestWrapper';
 
 const plotProps = vi.fn();
 vi.mock('../../src/components/FitsPlot', () => ({
+    PLOT_SERIES_COLORS: ['#7ec8e3', '#f28e2b', '#59a14f'],
     FitsPlot: (p: any) => { plotProps(p); return <div data-testid="plot">{p.plotType}</div>; },
 }));
 
@@ -51,8 +53,10 @@ describe('PlotterPlugin interactions', () => {
         render();
         await screen.findByTestId('plot');
         fireEvent.change(screen.getByDisplayValue('Scatter Plot'), { target: { value: 'histogram' } });
-        expect(screen.getByDisplayValue('Counts')).toBeDisabled();
-        expect(lastProps()).toMatchObject({ plotType: 'histogram', yLabel: 'Counts', yData: undefined });
+        expect(screen.getByLabelText('Select Y series')).toBeDisabled();
+        expect(screen.getAllByRole('combobox')[3]).toBeDisabled();
+        expect(lastProps()).toMatchObject({ plotType: 'histogram', yLabel: 'Counts' });
+        expect(lastProps().seriesData).toBeUndefined();
     });
 
     it('supports line plots and toggling point markers', async () => {
@@ -65,15 +69,32 @@ describe('PlotterPlugin interactions', () => {
         expect(lastProps()).toMatchObject({ plotType: 'line', showPoints: true });
     });
 
+    it('overlays selected Y columns and enables dual Y axes', async () => {
+        const { fitsWorker } = render();
+        await screen.findByTestId('plot');
+        fireEvent.click(screen.getByLabelText('Select Y series'));
+        fireEvent.click(screen.getByLabelText('Y series C'));
+
+        await waitFor(() => expect(fitsWorker.readColumn).toHaveBeenCalledWith(3, 'C'));
+        await waitFor(() => expect(lastProps().seriesData).toHaveLength(2));
+        expect(lastProps().seriesData.map((series: { label: string }) => series.label)).toEqual(['B', 'C']);
+        expect(lastProps().seriesData[0].color).not.toBe(lastProps().seriesData[1].color);
+
+        fireEvent.click(screen.getByLabelText('Dual Y axes'));
+        expect(lastProps().dualY).toBe(true);
+    });
+
     it('passes axis, error-bar, style and log options through', async () => {
         render();
         await screen.findByTestId('plot');
         const selects = screen.getAllByRole('combobox');
-        // order: type, X, ErrX, Y, ErrY, subset
+        // order: type, X, ErrX, ErrY, subset
         fireEvent.change(selects[2], { target: { value: 'C' } });
-        fireEvent.change(selects[4], { target: { value: 'C' } });
+        fireEvent.change(selects[3], { target: { value: 'C' } });
         fireEvent.change(selects[1], { target: { value: 'B' } });
-        fireEvent.change(selects[3], { target: { value: 'A' } });
+        fireEvent.click(screen.getByLabelText('Select Y series'));
+        fireEvent.click(screen.getByLabelText('Y series B'));
+        fireEvent.click(screen.getByLabelText('Y series A'));
         fireEvent.click(screen.getByLabelText('Log Scale (X)'));
         fireEvent.click(screen.getByLabelText('Log Scale (Y)'));
         fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '5' } });

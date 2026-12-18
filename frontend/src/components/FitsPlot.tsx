@@ -4,11 +4,20 @@ import React, { useEffect, useRef } from 'react';
 import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
 
-type PlotDataArray = number[] | Float32Array | Float64Array | Int32Array | BigInt64Array;
+export type PlotDataArray = number[] | Float32Array | Float64Array | Int32Array | BigInt64Array;
+
+export interface FitsPlotSeries {
+    label: string;
+    data: PlotDataArray;
+    color?: string;
+}
+
+export const PLOT_SERIES_COLORS = ['#7ec8e3', '#f28e2b', '#59a14f', '#e15759', '#b07aa1', '#edc948', '#76b7b2', '#ff9da7'];
 
 interface FitsPlotProps {
     xData: PlotDataArray;
     yData?: PlotDataArray;
+    seriesData?: FitsPlotSeries[];
     xErrData?: PlotDataArray;
     yErrData?: PlotDataArray;
     xLabel: string;
@@ -19,6 +28,7 @@ interface FitsPlotProps {
     pointSize?: number;
     pointColor?: string;
     showPoints?: boolean;
+    dualY?: boolean;
     subsetMode?: 'all' | 'range' | 'random';
     subsetRange?: [number, number];
     subsetRandomN?: number;
@@ -28,34 +38,40 @@ interface FitsPlotProps {
 
 export const FitsPlot: React.FC<FitsPlotProps> = ({ 
     xData, yData, xErrData, yErrData, xLabel, yLabel, title, 
+    seriesData,
     plotType = 'scatter', numBins = 50,
     pointSize, pointColor, showPoints = false,
+    dualY = false,
     subsetMode = 'all', subsetRange = [0, 10000], subsetRandomN = 10000,
     logX = false, logY = false
 }) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const plotRef = useRef<uPlot | null>(null);
-    const styleRef = useRef({ pointSize, pointColor, showPoints });
+    const styleRef = useRef({ pointSize, showPoints });
     const appliedStyleRef = useRef({ pointSize, pointColor, showPoints, plotType });
+    const plotSeries = seriesData?.length
+        ? seriesData
+        : yData ? [{ label: yLabel || 'Counts', data: yData, color: pointColor }] : [];
 
     useEffect(() => {
-        styleRef.current = { pointSize, pointColor, showPoints };
-    }, [pointColor, pointSize, showPoints]);
+        styleRef.current = { pointSize, showPoints };
+    }, [pointSize, showPoints]);
 
     useEffect(() => {
         if (!containerRef.current || !xData || xData.length === 0) return;
 
         let finalX: number[] = [];
         let finalY: number[] = [];
+        let finalYSeries: Array<Array<number | null>> = [];
         let finalXErr: number[] | null = null;
         let finalYErr: number[] | null = null;
-        let actualYLabel = yLabel || 'Counts';
+        let actualYLabel = yLabel || (plotSeries.length > 1 ? 'Value' : plotSeries[0]?.label || 'Counts');
         
-        const hasYErr = plotType !== 'histogram' && yErrData && yErrData.length === xData.length;
+        const hasYErr = plotType !== 'histogram' && plotSeries.length === 1 && yErrData && yErrData.length === xData.length;
         const hasXErr = plotType !== 'histogram' && xErrData && xErrData.length === xData.length;
 
-        const yErrIdx = hasYErr ? 2 : -1;
-        const xErrIdx = hasXErr ? (hasYErr ? 3 : 2) : -1;
+        const yErrIdx = hasYErr ? plotSeries.length + 1 : -1;
+        const xErrIdx = hasXErr ? plotSeries.length + (hasYErr ? 2 : 1) : -1;
 
         const drawErrorBars = (u: uPlot, seriesIdx: number) => {
             const xValues = u.data[0] as number[];
@@ -81,10 +97,11 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
             uPlot.orient(u, seriesIdx, (_series, dataX, dataY, scaleX, scaleY, valToPosX, valToPosY, xOff, yOff, xDim, yDim) => {
                 const ctx = u.ctx;
                 ctx.lineWidth = 1;
-                ctx.strokeStyle = styleRef.current.pointColor || '#7ec8e3';
+                const stroke = u.series[seriesIdx].stroke;
+                ctx.strokeStyle = typeof stroke === 'function' ? stroke(u, seriesIdx) : stroke || '#7ec8e3';
                 ctx.beginPath();
 
-                const yErr = yErrIdx > -1 ? u.data[yErrIdx] as number[] : null;
+                const yErr = yErrIdx > -1 && seriesIdx === 1 ? u.data[yErrIdx] as number[] : null;
                 const xErr = xErrIdx > -1 ? u.data[xErrIdx] as number[] : null;
 
                 for (let i = idx0; i <= idx1; i++) {
@@ -127,7 +144,8 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
         const scatterPathBuilder = (u: uPlot, seriesIdx: number, idx0: number, idx1: number) => {
             uPlot.orient(u, seriesIdx, (_series, dataX, dataY, scaleX, scaleY, valToPosX, valToPosY, xOff, yOff, xDim, yDim) => {
                 const ctx = u.ctx;
-                ctx.fillStyle = styleRef.current.pointColor || '#7ec8e3';
+                const stroke = u.series[seriesIdx].stroke;
+                ctx.fillStyle = typeof stroke === 'function' ? stroke(u, seriesIdx) : stroke || '#7ec8e3';
                 ctx.beginPath();
                 
                 // Use the user's size, or fallback to the massive dataset optimization
@@ -177,10 +195,17 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
 
                 if (plotType === 'histogram') {
                     indices[validCount++] = i;
-                } else if (yData && yData[i] != null && !isNaN(Number(yData[i]))) {
-                    const yV = Number(yData[i]);
-                    if (logY && yV <= 0) continue;
-                    indices[validCount++] = i;
+                } else if (plotSeries.length === 1) {
+                    const rawY = plotSeries[0].data[i];
+                    const yValue = Number(rawY);
+                    if (rawY != null && Number.isFinite(yValue) && (!logY || yValue > 0)) indices[validCount++] = i;
+                } else if (plotSeries.length > 1) {
+                    const hasDrawableY = plotSeries.some((series) => {
+                        const rawY = series.data[i];
+                        const yValue = Number(rawY);
+                        return rawY != null && Number.isFinite(yValue) && (!logY || yValue > 0);
+                    });
+                    if (hasDrawableY) indices[validCount++] = i;
                 }
             }
         }
@@ -232,22 +257,27 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
                 if (logY) {
                     finalY = finalY.map(v => v <= 0 ? null : v) as any;
                 }
+                finalYSeries = [finalY];
             }
         } 
         else {
-            if (!yData) return;
+            if (plotSeries.length === 0) return;
             // Sort by X for proper rendering
             validIndices.sort((a, b) => Number(xData[a]) - Number(xData[b]));
 
             finalX = new Array(validCount);
-            finalY = new Array(validCount);
+            finalYSeries = plotSeries.map(() => new Array(validCount));
             if (hasYErr) finalYErr = new Array(validCount);
             if (hasXErr) finalXErr = new Array(validCount);
 
             for (let i = 0; i < validCount; i++) {
                 const idx = validIndices[i];
                 finalX[i] = Number(xData[idx]);
-                finalY[i] = Number(yData[idx]);
+                for (let seriesIdx = 0; seriesIdx < plotSeries.length; seriesIdx++) {
+                    const rawY = plotSeries[seriesIdx].data[idx];
+                    const yValue = Number(rawY);
+                    finalYSeries[seriesIdx][i] = rawY != null && Number.isFinite(yValue) && (!logY || yValue > 0) ? yValue : null;
+                }
                 if (hasYErr) finalYErr![i] = Number(yErrData![idx]);
                 if (hasXErr) finalXErr![i] = Number(xErrData![idx]);
             }
@@ -262,39 +292,57 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
         const bgColor = computedStyle.getPropertyValue('--fv-bg').trim() || '#1c1f2e';
 
         const isMassive = finalX.length > 10000;
-        const seriesColor = pointColor || '#7ec8e3';
-
         const axisConfig: uPlot.Axis = { stroke: textColor, grid: { show: true, stroke: gridColor, width: 1 }, ticks: { show: true, stroke: gridColor, width: 1 } };
-
+        const seriesHasData = finalYSeries.map((values) => values.some((value) => value != null));
+        const hasDualY = dualY && plotType !== 'histogram' && plotSeries.length > 1
+            && seriesHasData[0] && seriesHasData.slice(1).some(Boolean);
+        const renderedSeries = plotType === 'histogram'
+            ? [{ label: actualYLabel, color: pointColor }]
+            : plotSeries;
+        const getSeriesColor = (index: number) => (
+            renderedSeries.length === 1
+                ? pointColor || renderedSeries[index]?.color || PLOT_SERIES_COLORS[0]
+                : renderedSeries[index]?.color || PLOT_SERIES_COLORS[index % PLOT_SERIES_COLORS.length]
+        );
         const seriesList: uPlot.Series[] = [
-            {}, // X-axis
-            {
-                label: actualYLabel, 
-                stroke: seriesColor,
-                fill: `${seriesColor}40`,
-                // Use our custom builders for scatter, or uPlot's built-in stepped path for histograms
-                paths: plotType === 'histogram'
-                    ? uPlot.paths.stepped!({ align: 1 })
-                    : plotType === 'scatter' ? scatterPathBuilder : undefined,
-                
-                points: {
-                    show: plotType === 'line' && showPoints,
-                    size: pointSize || 2,
-                    fill: seriesColor,
-                    stroke: seriesColor
-                }
-            }
+            {},
+            ...renderedSeries.map((series, index) => {
+                const color = getSeriesColor(index);
+                return {
+                    label: plotType === 'histogram' ? actualYLabel : series.label,
+                    scale: hasDualY && index > 0 ? 'y2' : 'y',
+                    stroke: color,
+                    fill: plotType === 'histogram' ? `${color}40` : undefined,
+                    paths: plotType === 'histogram'
+                        ? uPlot.paths.stepped!({ align: 1 })
+                        : plotType === 'scatter' ? scatterPathBuilder : undefined,
+                    points: {
+                        show: plotType === 'line' && showPoints,
+                        size: pointSize || 2,
+                        fill: color,
+                        stroke: color
+                    }
+                };
+            })
         ];
 
         if (hasYErr) seriesList.push({ label: "Y-Err", show: false });
         if (hasXErr) seriesList.push({ label: "X-Err", show: false });
 
+        const leftYLabel = hasDualY ? plotSeries[0].label : actualYLabel;
+        const rightYLabel = hasDualY ? plotSeries.slice(1).map(series => series.label).join(', ') : '';
         const opts: uPlot.Options = {
-            title: title || (plotType === 'histogram' ? `${xLabel} Distribution` : `${actualYLabel} vs ${xLabel}`),
+            title: title || (plotType === 'histogram'
+                ? `${xLabel} Distribution`
+                : `${plotSeries.length > 1 ? `${plotSeries.length} Series` : actualYLabel} vs ${xLabel}`),
             width: containerRef.current.clientWidth || 400,
             height: 350,
             cursor: { drag: { x: true, y: true } },
-            axes: [ { ...axisConfig, label: xLabel }, { ...axisConfig, label: actualYLabel } ],
+            axes: [
+                { ...axisConfig, label: xLabel },
+                { ...axisConfig, label: leftYLabel },
+                ...(hasDualY ? [{ ...axisConfig, label: rightYLabel, scale: 'y2', side: 1 as const }] : [])
+            ],
             scales: { 
                 x: { 
                     time: false,
@@ -302,7 +350,8 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
                 }, 
                 y: { 
                     distr: logY ? 3 : 1
-                } 
+                },
+                ...(hasDualY ? { y2: { distr: logY ? 3 : 1 } } : {})
             },
             series: seriesList,
             hooks: {
@@ -311,12 +360,14 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
                     u.root.style.color = textColor;
                 }],
                 drawSeries: [(u: uPlot, seriesIdx: number) => {
-                    if (seriesIdx === 1 && (hasYErr || hasXErr)) drawErrorBars(u, seriesIdx);
+                    if (seriesIdx > 0 && seriesIdx <= renderedSeries.length && (hasYErr || hasXErr)) {
+                        drawErrorBars(u, seriesIdx);
+                    }
                 }]
             }
         };
 
-        const alignedData: uPlot.AlignedData = [finalX, finalY];
+        const alignedData: uPlot.AlignedData = [finalX, ...finalYSeries];
         if (hasYErr) alignedData.push(finalYErr!);
         if (hasXErr) alignedData.push(finalXErr!);
 
@@ -333,7 +384,7 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
             plotRef.current?.destroy(); plotRef.current = null;
         };
     }, [
-        xData, yData, xErrData, yErrData, xLabel, yLabel, title, plotType, numBins,
+        xData, yData, seriesData, xErrData, yErrData, xLabel, yLabel, title, plotType, numBins, dualY,
         subsetMode, subsetRange[0], subsetRange[1], subsetRandomN,
         logX, logY
     ]);
@@ -349,19 +400,24 @@ export const FitsPlot: React.FC<FitsPlotProps> = ({
             appliedStyle.plotType === plotType
         ) return;
 
-        const series = plot.series[1];
-        const seriesColor = pointColor || '#7ec8e3';
-        series.stroke = () => seriesColor;
-        series.fill = () => `${seriesColor}40`;
-        if (series.points) {
-            series.points.show = () => plotType === 'line' && showPoints;
-            series.points.size = pointSize || 2;
-            series.points.fill = () => seriesColor;
-            series.points.stroke = () => seriesColor;
+        const seriesCount = plotType === 'histogram' ? 1 : plotSeries.length;
+        for (let index = 0; index < seriesCount; index++) {
+            const series = plot.series[index + 1];
+            const seriesColor = seriesCount === 1
+                ? pointColor || plotSeries[index]?.color || PLOT_SERIES_COLORS[0]
+                : plotSeries[index]?.color || PLOT_SERIES_COLORS[index % PLOT_SERIES_COLORS.length];
+            series.stroke = () => seriesColor;
+            series.fill = () => plotType === 'histogram' ? `${seriesColor}40` : 'rgba(0, 0, 0, 0)';
+            if (series.points) {
+                series.points.show = () => plotType === 'line' && showPoints;
+                series.points.size = pointSize || 2;
+                series.points.fill = () => seriesColor;
+                series.points.stroke = () => seriesColor;
+            }
         }
         appliedStyleRef.current = { pointSize, pointColor, showPoints, plotType };
         plot.redraw(false);
-    }, [pointColor, pointSize, plotType, showPoints]);
+    }, [pointColor, pointSize, plotType, showPoints, seriesData, yData]);
 
     return <div className="w-100 h-100 d-flex justify-content-center align-items-center" ref={containerRef} />;
 };

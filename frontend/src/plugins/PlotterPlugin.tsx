@@ -1,8 +1,8 @@
 // src/plugins/PlotterPlugin.tsx
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useCore } from '../core/FViewerContext';
 import { pluginManager } from '../core/PluginManager';
-import { FitsPlot } from '../components/FitsPlot';
+import { FitsPlot, PLOT_SERIES_COLORS, type FitsPlotSeries } from '../components/FitsPlot';
 
 // --- 1. The Toggle Button (Goes in the Menubar) ---
 const PlotterToggleButton = () => {
@@ -34,7 +34,7 @@ const PlotterSidebar = () => {
         return viewportWidth < 900;
     });
     const [plotX, setPlotX] = useState<string>('');
-    const [plotY, setPlotY] = useState<string>('');
+    const [plotYs, setPlotYs] = useState<string[]>([]);
     const [plotXErr, setPlotXErr] = useState<string>('');
     const [plotYErr, setPlotYErr] = useState<string>('');
     const [plotType, setPlotType] = useState<'scatter' | 'line' | 'histogram'>('scatter');
@@ -46,6 +46,7 @@ const PlotterSidebar = () => {
         getComputedStyle(document.documentElement).getPropertyValue('--fv-accent').trim() || '#7ec8e3'
     );
     const [plotShowPoints, setPlotShowPoints] = useState(false);
+    const [plotDualY, setPlotDualY] = useState(false);
     const [plotSubsetMode, setPlotSubsetMode] = useState<'all' | 'range' | 'random'>('all');
     const [plotSubsetStart, setPlotSubsetStart] = useState<number>(0);
     const [plotSubsetEnd, setPlotSubsetEnd] = useState<number>(10000);
@@ -53,6 +54,17 @@ const PlotterSidebar = () => {
 
     const [plotLogX, setPlotLogX] = useState<boolean>(false);
     const [plotLogY, setPlotLogY] = useState<boolean>(false);
+    const selectedYKey = plotYs.join('\0');
+    const plotSeries = useMemo<FitsPlotSeries[]>(() => plotYs
+        .filter((name) => fullPlotData[name])
+        .map((name) => {
+            const columnIndex = tableInfo?.columns.findIndex((column: any) => column.name === name) ?? 0;
+            return {
+                label: name,
+                data: fullPlotData[name],
+                ...(plotYs.length > 1 ? { color: PLOT_SERIES_COLORS[Math.max(0, columnIndex) % PLOT_SERIES_COLORS.length] } : {})
+            };
+        }), [plotYs, fullPlotData, tableInfo]);
 
     useEffect(() => {
         setPlotPointColor(getComputedStyle(document.documentElement).getPropertyValue('--fv-accent').trim() || '#7ec8e3');
@@ -63,7 +75,12 @@ const PlotterSidebar = () => {
         // Protect the render: Must have a FITS HDU OR a VOTable
         if ((!activeHdu && activeDataType !== 'votable') || !tableInfo || !isPlotterOpen) return; 
 
-        const columnsToFetch = [plotX, plotY, plotXErr, plotYErr].filter(Boolean);
+        const columnsToFetch = [
+            plotX,
+            ...(plotType === 'histogram' ? [] : plotYs),
+            plotType === 'histogram' ? '' : plotXErr,
+            plotType === 'histogram' || plotYs.length !== 1 ? '' : plotYErr
+        ].filter(Boolean);
         
         columnsToFetch.forEach(async (colName) => {
             if (!colName || fetchedPlotColumns.current.has(colName)) return; 
@@ -85,7 +102,7 @@ const PlotterSidebar = () => {
                 }
             }
         });
-    }, [plotX, plotY, plotXErr, plotYErr, activeHdu, activeDataType, 
+    }, [plotX, selectedYKey, plotXErr, plotYErr, plotType, activeHdu, activeDataType,
         tableInfo, fitsWorker, voWorker, isPlotterOpen]);
 
     useEffect(() => {
@@ -135,9 +152,10 @@ const PlotterSidebar = () => {
     useEffect(() => {
         if (tableInfo && tableInfo.numCols >= 2) {
             setPlotX(tableInfo.columns[0].name);
-            setPlotY(tableInfo.columns[1].name);
+            setPlotYs([tableInfo.columns[1].name]);
             setPlotXErr('');
             setPlotYErr('');
+            setPlotDualY(false);
             setFullPlotData({});
             fetchedPlotColumns.current.clear();
         }
@@ -228,22 +246,59 @@ const PlotterSidebar = () => {
                                     <div className="col-6">
                                         <div className="input-group input-group-sm shadow-sm mb-2">
                                             <span className="input-group-text border-0 justify-content-center" style={{ width: '65px', backgroundColor: 'var(--fv-bg)', color: 'var(--fv-text-bright)' }}>Y</span>
-                                            <select className="form-select border-0" style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} value={plotY} onChange={(e) => setPlotY(e.target.value)} disabled={plotType === 'histogram'}>
-                                                {plotType === 'histogram' ? <option>Counts</option> : (
-                                                    <>
-                                                        <option value="">-- Select --</option>
-                                                        {tableInfo.columns.map((c: any) => <option key={c.name} value={c.name}>{c.name}</option>)}
-                                                    </>
-                                                )}
-                                            </select>
+                                            <div className="dropdown flex-grow-1" style={{ minWidth: 0 }}>
+                                                <button
+                                                    className="form-select border-0 text-start text-truncate"
+                                                    type="button"
+                                                    aria-label="Select Y series"
+                                                    data-bs-toggle="dropdown"
+                                                    data-bs-auto-close="outside"
+                                                    disabled={plotType === 'histogram'}
+                                                    style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }}
+                                                >
+                                                    {plotYs.length > 1 ? `${plotYs.length} selected` : plotYs[0] || 'Select Y columns'}
+                                                </button>
+                                                <ul className="dropdown-menu fv-dropdown-menu shadow position-absolute overflow-auto w-100" style={{ maxHeight: '40vh' }}>
+                                                    {tableInfo.columns.map((c: any, index: number) => (
+                                                        <li key={c.name}>
+                                                            <label className="dropdown-item fv-dropdown-item">
+                                                                <input
+                                                                    className="form-check-input m-0"
+                                                                    type="checkbox"
+                                                                    aria-label={`Y series ${c.name}`}
+                                                                    checked={plotYs.includes(c.name)}
+                                                                    onChange={(e) => setPlotYs((current) => e.target.checked
+                                                                        ? [...current, c.name]
+                                                                        : current.filter((name) => name !== c.name))}
+                                                                />
+                                                                <span className="flex-grow-1">{c.name}</span>
+                                                                <span style={{
+                                                                    width: '0.65rem',
+                                                                    height: '0.65rem',
+                                                                    borderRadius: '50%',
+                                                                    backgroundColor: plotYs.length > 1
+                                                                        ? PLOT_SERIES_COLORS[index % PLOT_SERIES_COLORS.length]
+                                                                        : plotPointColor
+                                                                }} />
+                                                            </label>
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            </div>
                                         </div>
                                         <div className="input-group input-group-sm shadow-sm">
                                             <span className="input-group-text border-0 justify-content-center" style={{ width: '65px', backgroundColor: 'var(--fv-bg)', color: 'var(--fv-text-bright)' }}><i className="bi bi-plus-minus me-1"></i> ErrY</span>
-                                            <select className="form-select border-0" style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} value={plotYErr} onChange={(e) => setPlotYErr(e.target.value)} disabled={plotType === 'histogram'}>
+                                            <select className="form-select border-0" style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text-bright)' }} value={plotYErr} onChange={(e) => setPlotYErr(e.target.value)} disabled={plotType === 'histogram' || plotYs.length !== 1}>
                                                 <option value="">None</option>
                                                 {plotType !== 'histogram' && tableInfo.columns.map((c: any) => <option key={c.name} value={c.name}>{c.name}</option>)}
                                             </select>
                                         </div>
+                                        {plotYs.length > 1 && (
+                                            <div className="form-check form-switch mt-2">
+                                                <input className="form-check-input" type="checkbox" role="switch" id="dualYAxesSwitch" checked={plotDualY} onChange={(e) => setPlotDualY(e.target.checked)} />
+                                                <label className="form-check-label" htmlFor="dualYAxesSwitch" style={{ fontSize: '0.75rem', color: 'var(--fv-text-bright)' }}>Dual Y axes</label>
+                                            </div>
+                                        )}
                                         {/* Log Y Switch */}
                                         <div className="form-check form-switch mt-2">
                                             <input className="form-check-input" type="checkbox" role="switch" id="logYSwitch" checked={plotLogY} onChange={(e) => setPlotLogY(e.target.checked)} disabled={plotType === 'histogram' && plotLogY === false /* optional UX tweak */} />
@@ -277,6 +332,7 @@ const PlotterSidebar = () => {
                                                 value={plotPointColor} 
                                                 onChange={(e) => setPlotPointColor(e.target.value)} 
                                                 title="Choose point color" 
+                                                disabled={plotYs.length > 1}
                                             />
                                         </div>
                                     </div>
@@ -363,20 +419,21 @@ const PlotterSidebar = () => {
                                 )}
                                 
                                 <div className="flex-shrink-0 rounded border d-flex flex-column shadow-sm" style={{ borderColor: 'var(--fv-border)', minHeight: '380px', backgroundColor: 'var(--fv-bg)' }}>
-                                    {plotX && (plotType === 'histogram' || plotY) && fullPlotData[plotX] ? (
+                                    {plotX && (plotType === 'histogram' || (plotYs.length > 0 && plotYs.every((name) => fullPlotData[name]))) && fullPlotData[plotX] ? (
                                         <div className="p-2 w-100">
                                             <FitsPlot 
                                                 key={theme}
                                                 xData={fullPlotData[plotX]} 
-                                                yData={plotType !== 'histogram' && plotY ? fullPlotData[plotY] : undefined}
+                                                seriesData={plotType !== 'histogram' ? plotSeries : undefined}
                                                 xErrData={plotType !== 'histogram' && plotXErr ? fullPlotData[plotXErr] : undefined}
-                                                yErrData={plotType !== 'histogram' && plotYErr ? fullPlotData[plotYErr] : undefined}
+                                                yErrData={plotType !== 'histogram' && plotYs.length === 1 && plotYErr ? fullPlotData[plotYErr] : undefined}
                                                 xLabel={plotX} 
-                                                yLabel={plotType !== 'histogram' ? plotY : 'Counts'}
+                                                yLabel={plotType !== 'histogram' ? plotYs.join(', ') : 'Counts'}
                                                 plotType={plotType}
                                                 pointSize={plotPointSize}
                                                 pointColor={plotPointColor}
                                                 showPoints={plotShowPoints}
+                                                dualY={plotDualY}
                                                 subsetMode={plotSubsetMode}
                                                 subsetRange={[plotSubsetStart, plotSubsetEnd]}
                                                 subsetRandomN={plotSubsetRandomN}
