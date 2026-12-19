@@ -319,7 +319,7 @@ const PlotterSidebar = () => {
                                                         </option>
                                                     ))}
                                                 </select>
-                                            ) : <div className="dropdown flex-grow-1" style={{ minWidth: 0 }}>
+                                            ) : <div className="dropdown flex-grow-1" style={{ minWidth: 0, width: '1%', flex: '1 1 auto' }}>
                                                 <button
                                                     className="form-select border-0 text-start text-truncate"
                                                     type="button"
