@@ -1,7 +1,7 @@
 // # Copyright 2026, University of Maryland, All Rights Reserved
 // tests/core/FViewerContext.test.tsx
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { FViewerProvider, useCore } from '../../src/core/FViewerContext';
@@ -62,6 +62,8 @@ describe('FViewerContext', () => {
         window.alert = originalAlert;
         console.error = originalConsoleError;
         globalThis.Response = originalResponse;
+        localStorage.removeItem('fviewer-theme');
+        document.documentElement.removeAttribute('data-theme');
         vi.clearAllMocks();
     });
 
@@ -88,6 +90,33 @@ describe('FViewerContext', () => {
 
         expect(result.current.activeDataType).toBe('votable');
         expect(result.current.isConnected).toBe(true);
+    });
+
+    it('applies a theme change before child effects read the CSS theme', () => {
+        localStorage.removeItem('fviewer-theme');
+        const observedThemes = vi.fn();
+        const ThemeObserver = () => {
+            const { theme } = useCore();
+            useEffect(() => {
+                observedThemes(theme, document.documentElement.getAttribute('data-theme'));
+            }, [theme]);
+            return null;
+        };
+
+        const { result } = renderHook(() => useCore(), {
+            wrapper: ({ children }) => (
+                <FViewerProvider>
+                    <ThemeObserver />
+                    {children}
+                </FViewerProvider>
+            )
+        });
+
+        act(() => {
+            result.current.setTheme('light');
+        });
+
+        expect(observedThemes).toHaveBeenLastCalledWith('light', 'light');
     });
 
     describe('processFile', () => {

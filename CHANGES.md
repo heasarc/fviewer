@@ -1,5 +1,6 @@
 # dev
   - Fix styling bug for the y-axis the plotter.
+  - Fix the mismatch between plot and general color theme when switching.
 # 0.5.1
   - Fix the color contrast in the server browser in light mode.
   - Ensure the docs are updated for the plotting changes in 0.5.0

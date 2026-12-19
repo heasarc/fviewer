@@ -1,5 +1,5 @@
 // src/core/FViewerContext.tsx
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useState } from 'react';
 import type {ReactNode} from 'react';
 import { useFits } from '../hooks/useFits';
 import { useVOTable } from '../hooks/useVOTable';
@@ -139,8 +139,11 @@ export const FViewerProvider = ({ children }: { children: ReactNode }) => {
     // Initialize the Feedback state here
     const [feedback, setFeedback] = useState<FeedbackMessage | null>(null);
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         document.documentElement.setAttribute('data-theme', theme);
+    }, [theme]);
+
+    useEffect(() => {
         localStorage.setItem('fviewer-theme', theme);
     }, [theme]);
 
