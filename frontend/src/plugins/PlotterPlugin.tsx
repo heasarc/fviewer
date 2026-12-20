@@ -3,6 +3,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { useCore } from '../core/FViewerContext';
 import { pluginManager } from '../core/PluginManager';
 import { FitsPlot, PLOT_SERIES_COLORS, type FitsPlotSeries } from '../components/FitsPlot';
+import { ViewMenuToggle } from '../components/ViewMenuToggle';
 import { COLORMAP_OPTIONS } from '../utils/colormaps';
 
 const ROW_NUMBER_COLUMN = '__fviewer_row_number__';
@@ -14,13 +15,18 @@ const PlotterToggleButton = () => {
     const { isPlotterOpen, setIsPlotterOpen } = useCore();
     return (
         <button 
-            className={`btn menubar-btn border-0 px-2 ${isPlotterOpen ? 'fv-text-primary' : 'fv-text-muted'}`} 
+            className={`btn menubar-btn border-0 px-2 d-none d-md-inline-block ${isPlotterOpen ? 'fv-text-primary' : 'fv-text-muted'}`}
             onClick={() => setIsPlotterOpen(!isPlotterOpen)}
             title="Toggle Plotter Sidebar"
         >
             <i className="bi bi-layout-sidebar-reverse fs-5"></i>
         </button>
     );
+};
+
+const PlotterViewMenuItem = () => {
+    const { isPlotterOpen, setIsPlotterOpen } = useCore();
+    return <ViewMenuToggle label="Plots" isOpen={isPlotterOpen} onToggle={() => setIsPlotterOpen(!isPlotterOpen)} />;
 };
 
 // --- 2. The Main Sidebar (Goes in the Workspace) ---
@@ -597,5 +603,6 @@ const PlotterSidebar = () => {
 // --- 3. Plugin Initialization ---
 export function initPlotterPlugin() {
     pluginManager.registerUI('menubar:right', <PlotterToggleButton />);
+    pluginManager.registerUI('menubar:view', <PlotterViewMenuItem />);
     pluginManager.registerUI('workspace:right', <PlotterSidebar />);
 }

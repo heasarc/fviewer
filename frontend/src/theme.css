@@ -510,3 +510,27 @@ body {
 [data-theme="light"] .fv-server-file-close {
   filter: none;
 }
+
+@media (max-width: 767.98px) {
+  .fv-hdu-sidebar {
+    position: fixed !important;
+    inset: 0 auto 0 0;
+    width: min(240px, calc(100vw - 1rem)) !important;
+    max-width: calc(100vw - 1rem);
+    z-index: 1200 !important;
+    box-shadow: 0 0 20px rgba(0, 0, 0, 0.35);
+  }
+
+  .fv-hdu-sidebar[data-open="false"] {
+    display: none !important;
+  }
+
+  body:has(.modal) .fv-hdu-sidebar[data-open="true"] {
+    display: none !important;
+  }
+
+  .fv-hdu-sidebar > div {
+    width: min(240px, calc(100vw - 1rem)) !important;
+    min-width: 0 !important;
+  }
+}

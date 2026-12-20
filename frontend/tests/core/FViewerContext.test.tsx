@@ -92,6 +92,49 @@ describe('FViewerContext', () => {
         expect(result.current.isConnected).toBe(true);
     });
 
+    it('starts the HDU Explorer closed on narrow screens', () => {
+        const matchMedia = vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
+            matches: false,
+            media: query,
+            onchange: null,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn()
+        } as unknown as MediaQueryList));
+        try {
+            const { result } = renderHook(() => useCore(), { wrapper });
+            expect(result.current.isSidebarOpen).toBe(false);
+        } finally {
+            matchMedia.mockRestore();
+        }
+    });
+
+    it('closes the HDU Explorer when entering the mobile breakpoint', () => {
+        let onBreakpointChange: ((event: MediaQueryListEvent) => void) | undefined;
+        const matchMedia = vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
+            matches: query.startsWith('(min-width'),
+            media: query,
+            onchange: null,
+            addEventListener: (_type: string, listener: EventListenerOrEventListenerObject) => {
+                if (typeof listener === 'function') {
+                    onBreakpointChange = listener as (event: MediaQueryListEvent) => void;
+                }
+            },
+            removeEventListener: vi.fn()
+        } as unknown as MediaQueryList));
+        try {
+            const { result } = renderHook(() => useCore(), { wrapper });
+            expect(result.current.isSidebarOpen).toBe(true);
+
+            act(() => {
+                onBreakpointChange?.({ matches: false } as MediaQueryListEvent);
+            });
+
+            expect(result.current.isSidebarOpen).toBe(false);
+        } finally {
+            matchMedia.mockRestore();
+        }
+    });
+
     it('applies a theme change before child effects read the CSS theme', () => {
         localStorage.removeItem('fviewer-theme');
         const observedThemes = vi.fn();

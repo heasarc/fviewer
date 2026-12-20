@@ -12,9 +12,9 @@ Here is a quick tour of the main workspace and how to use it.
 When you open a file, the screen is divided into a few key areas:
 
 -   **The Top Menubar:** Your main controls for opening files, changing view settings, header editing, saving files, and searching catalogs. The current FViewer version is shown at the bottom of the **File** menu.
--   **The Left Sidebar (HDU Explorer):** Shows the contents of your current file.
+-   **The Left Sidebar (HDU Explorer):** Shows the contents of your current file. Toggle it from **View > HDU Explorer**; on narrow screens it opens as an overlay. Use the mobile **HDUs** menu to select an extension.
 -   **The Center Workspace:** The main area where your images and tables are displayed.
--   **The Right Sidebar (Plotter):** A collapsible panel for making quick graphs of your data.
+-   **The Right Sidebar (Plotter):** A collapsible panel for making quick graphs of your data. Toggle it from **View > Plots** or the plot icon on desktop.
 
 ### Opening files
 
@@ -68,7 +68,7 @@ These views are **linked**.
 ## 6. Plotting (The Right Sidebar)
 Sometimes you need to visualize the data in a table—like plotting two columns of the table.
 
-Click the **Plot** icon in the top right corner to open the Right Sidebar. 
+Choose **View > Plots** or click the plot icon in the top right corner on desktop to open the Right Sidebar.
 
 *   Choose scatter, line, 1D histogram, 2D heatmap, or CDF/CCDF plots.
 *   Scatter and line plots can show multiple columns, with an optional second Y axis. Row Number is available as an axis or series; one-column tables default to plotting values against row number.

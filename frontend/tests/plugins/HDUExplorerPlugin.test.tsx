@@ -10,6 +10,7 @@ describe('HDUExplorerPlugin', () => {
         renderPluginSlot(initHDUExplorerPlugin, 'menubar:left');
         const btn = screen.getByTitle(/Toggle HDU Sidebar/i);
         expect(btn).toBeInTheDocument();
+        expect(btn.parentElement).toHaveClass('d-none', 'd-md-flex');
     });
 
     it('should toggle sidebar state when button is clicked', () => {
@@ -21,6 +22,17 @@ describe('HDUExplorerPlugin', () => {
 
         fireEvent.click(screen.getByTitle(/Toggle HDU Sidebar/i));
         expect(mockSetIsSidebarOpen).toHaveBeenCalledWith(false);
+    });
+
+    it('should toggle the HDU Explorer from the View menu', () => {
+        const mockSetIsSidebarOpen = vi.fn();
+        renderPluginSlot(initHDUExplorerPlugin, 'menubar:view', {
+            isSidebarOpen: false,
+            setIsSidebarOpen: mockSetIsSidebarOpen
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: 'HDU Explorer' }));
+        expect(mockSetIsSidebarOpen).toHaveBeenCalledWith(true);
     });
 
     it('should render the HDU list in the workspace sidebar', () => {

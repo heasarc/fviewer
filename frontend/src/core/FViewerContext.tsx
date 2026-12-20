@@ -131,7 +131,15 @@ export const FViewerProvider = ({ children }: { children: ReactNode }) => {
     const [rotation, setRotation] = useState(0);
 
     // left sidebar
-    const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+    const [isSidebarOpen, setIsSidebarOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches);
+    useEffect(() => {
+        const desktopBreakpoint = window.matchMedia('(min-width: 768px)');
+        const closeSidebarOnMobile = (event: MediaQueryListEvent) => {
+            if (!event.matches) setIsSidebarOpen(false);
+        };
+        desktopBreakpoint.addEventListener('change', closeSidebarOnMobile);
+        return () => desktopBreakpoint.removeEventListener('change', closeSidebarOnMobile);
+    }, []);
 
     // Catalogs
     const [selectedCatalogRow, setSelectedCatalogRow] = useState<number | null>(null);

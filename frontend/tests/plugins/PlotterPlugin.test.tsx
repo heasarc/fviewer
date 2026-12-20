@@ -10,6 +10,7 @@ describe('PlotterPlugin', () => {
         renderPluginSlot(initPlotterPlugin, 'menubar:right');
         const btn = screen.getByTitle(/Toggle Plotter Sidebar/i);
         expect(btn).toBeInTheDocument();
+        expect(btn).toHaveClass('d-none', 'd-md-inline-block');
     });
 
     it('should toggle the plotter open/closed', () => {
@@ -20,6 +21,17 @@ describe('PlotterPlugin', () => {
         });
 
         fireEvent.click(screen.getByTitle(/Toggle Plotter Sidebar/i));
+        expect(mockSetIsPlotterOpen).toHaveBeenCalledWith(true);
+    });
+
+    it('should toggle the plotter from the View menu', () => {
+        const mockSetIsPlotterOpen = vi.fn();
+        renderPluginSlot(initPlotterPlugin, 'menubar:view', {
+            isPlotterOpen: false,
+            setIsPlotterOpen: mockSetIsPlotterOpen
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Plots' }));
         expect(mockSetIsPlotterOpen).toHaveBeenCalledWith(true);
     });
 

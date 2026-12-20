@@ -40,10 +40,19 @@ describe('HDUExplorerPlugin gaps', () => {
         expect(screen.getByText('No file loaded')).toBeInTheDocument();
         cleanup();
         const { container } = renderPluginSlot(initHDUExplorerPlugin, 'workspace:left', { hduList, activeHdu: 2, isSidebarOpen: false });
+        expect(container.firstElementChild).toHaveAttribute('data-open', 'false');
         expect(screen.getByText('(10x20)')).toBeInTheDocument();
         expect(screen.getByText('IMAGE*')).toHaveAttribute('title', 'Tile compressed (RICE_1)');
         expect(container.querySelector('.active')).toHaveTextContent('SCI');
         expect((container.firstElementChild as HTMLElement).style.width).toBe('0px');
+    });
+
+    it('shows a close control for the mobile sidebar', () => {
+        const setIsSidebarOpen = vi.fn();
+        renderPluginSlot(initHDUExplorerPlugin, 'workspace:left', { setIsSidebarOpen });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Close HDU Explorer' }));
+        expect(setIsSidebarOpen).toHaveBeenCalledWith(false);
     });
 
     it('toggle button opens a closed sidebar', () => {

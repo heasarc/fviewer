@@ -1,12 +1,13 @@
 // src/plugins/HDUExplorerPlugin.tsx
 import { useCore } from '../core/FViewerContext';
 import { pluginManager } from '../core/PluginManager';
+import { ViewMenuToggle } from '../components/ViewMenuToggle';
 
 // 1. The Toggle Button (Desktop)
 const SidebarToggleButton = () => {
     const { isSidebarOpen, setIsSidebarOpen } = useCore();
     return (
-        <li className="nav-item">
+        <li className="nav-item d-none d-md-flex">
             <button 
                 className={`btn menubar-btn px-3 h-100 ${isSidebarOpen ? 'fv-text-primary' : 'fv-text-muted'}`}
                 onClick={() => setIsSidebarOpen(!isSidebarOpen)}
@@ -16,6 +17,11 @@ const SidebarToggleButton = () => {
             </button>
         </li>
     );
+};
+
+const SidebarViewMenuItem = () => {
+    const { isSidebarOpen, setIsSidebarOpen } = useCore();
+    return <ViewMenuToggle label="HDU Explorer" isOpen={isSidebarOpen} onToggle={() => setIsSidebarOpen(!isSidebarOpen)} />;
 };
 
 // 2. The Mobile Dropdown (Visible only on small screens)
@@ -58,11 +64,12 @@ const MobileHDUMenu = () => {
 
 // 3. The Main Sidebar Panel
 const HDUSidebarPanel = () => {
-    const { isSidebarOpen, hduList, activeHdu, setActiveHdu } = useCore();
+    const { isSidebarOpen, setIsSidebarOpen, hduList, activeHdu, setActiveHdu } = useCore();
 
     return (
         <div 
-            className="d-none d-md-flex flex-column flex-shrink-0 border-end z-1 shadow-sm" 
+            className="fv-hdu-sidebar d-flex flex-column flex-shrink-0 border-end z-1 shadow-sm"
+            data-open={isSidebarOpen}
             style={{ 
                 width: isSidebarOpen ? '240px' : '0px', 
                 backgroundColor: 'var(--fv-panel)', 
@@ -73,8 +80,16 @@ const HDUSidebarPanel = () => {
         >
             {/* Inner container fixed at 240px to prevent text crushing during slide animation */}
             <div style={{ width: '240px', minWidth: '240px' }} className="d-flex flex-column h-100 overflow-auto">
-                <div className="p-2 fw-bold text-uppercase border-bottom d-flex align-items-center" style={{ fontSize: '0.75rem', color: 'var(--fv-text-bright)', backgroundColor: 'var(--fv-bg)', borderColor: 'var(--fv-border)', letterSpacing: '0.5px' }}>
-                    <i className="bi bi-layers me-2"></i> HDU Explorer
+                <div className="p-2 fw-bold text-uppercase border-bottom d-flex align-items-center justify-content-between" style={{ fontSize: '0.75rem', color: 'var(--fv-text-bright)', backgroundColor: 'var(--fv-bg)', borderColor: 'var(--fv-border)', letterSpacing: '0.5px' }}>
+                    <span><i className="bi bi-layers me-2"></i> HDU Explorer</span>
+                    <button
+                        className="btn btn-sm p-0 border-0 fv-text-muted d-md-none"
+                        aria-label="Close HDU Explorer"
+                        title="Close HDU Explorer"
+                        onClick={() => setIsSidebarOpen(false)}
+                    >
+                        <i className="bi bi-x-lg" aria-hidden="true"></i>
+                    </button>
                 </div>
                 
                 {hduList.length === 0 ? (
@@ -111,6 +126,7 @@ const HDUSidebarPanel = () => {
 
 export function initHDUExplorerPlugin() {
     pluginManager.registerUI('menubar:left', <SidebarToggleButton />);
+    pluginManager.registerUI('menubar:view', <SidebarViewMenuItem />);
     pluginManager.registerUI('menubar:mobile', <MobileHDUMenu />);
     pluginManager.registerUI('workspace:left', <HDUSidebarPanel />);
 }

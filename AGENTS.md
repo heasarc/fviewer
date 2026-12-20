@@ -39,6 +39,7 @@ frontend/                   # React/TypeScript frontend
       FitsImage.tsx          # Canvas FITS renderer, image colorbar, and manual contrast/bias controls
       VirtualTable.tsx       # Zero-dependency virtualized grid for massive binary tables
       FitsPlot.tsx           # uPlot scatter, line, histogram, heatmap, and CDF plots
+      ViewMenuToggle.tsx     # Shared accessible toggle for panels in the View menu
       RegionOverlay.tsx      # SVG overlay for region drawing/dragging on the canvas
       VectorModal.tsx        # DOM-virtualized popup for multi-dim array cells
       FitsHeaderModal.tsx    # FITS header viewer/editor modal
