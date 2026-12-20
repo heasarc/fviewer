@@ -73,6 +73,17 @@ describe('VirtualTable', () => {
         expect(onRowClick).toHaveBeenCalledWith(2);
     });
 
+    it('keeps source row indices for interactions when sorted', () => {
+        const onRowClick = vi.fn();
+        mount({ onRowClick });
+        const idHeader = screen.getByRole('button', { name: /ID/i });
+        fireEvent.click(idHeader);
+        fireEvent.click(idHeader);
+        fireEvent.click(rows()[0]);
+        expect(within(rows()[0]).getAllByRole('cell')[0]).toHaveTextContent('5');
+        expect(onRowClick).toHaveBeenCalledWith(4);
+    });
+
     it('does not crash when a vector is clicked without a handler', () => {
         mount();
         fireEvent.click(within(cell(0, 3)).getByRole('button'));
@@ -205,6 +216,92 @@ describe('VirtualTable', () => {
             expect(onFetchData).toHaveBeenCalledTimes(2);
             expect(onFetchData.mock.calls[1][0]).toBeGreaterThan(4000);
         });
+
+        it('recenters the physical scroll window while fetching the correct logical rows', () => {
+            const onFetchData = vi.fn().mockResolvedValue(true);
+            const { container } = mount({ numRows: 600000, dataMap: {}, onFetchData, selectedRow: 10 });
+            act(() => { vi.advanceTimersByTime(150); });
+
+            const scroller = container.querySelector('.overflow-auto') as HTMLElement;
+            for (let i = 0; i < 40; i++) {
+                scroller.scrollTop = 1_000_000;
+                fireEvent.scroll(scroller);
+            }
+
+            expect(scroller.scrollTop).toBeLessThan(1_000_000);
+            act(() => { vi.advanceTimersByTime(150); });
+            expect(onFetchData).toHaveBeenCalledTimes(2);
+            expect(onFetchData.mock.calls[1][0]).toBeGreaterThan(590000);
+            expect(onFetchData.mock.calls[1][1]).toBe(599999);
+        });
+
+        it('allows retrying a failed range', async () => {
+            const onFetchData = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
+            mount({ numRows: 1000, dataMap: {}, onFetchData });
+            act(() => { vi.advanceTimersByTime(150); });
+            await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+            act(() => { vi.advanceTimersByTime(150); });
+            await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+            expect(onFetchData).toHaveBeenCalledTimes(2);
+            expect(onFetchData.mock.calls[0]).toEqual(onFetchData.mock.calls[1]);
+        });
+
+        it('does not repeat automatic retries after a range fails twice', async () => {
+            const onFetchData = vi.fn().mockResolvedValue(false);
+            const { rerender } = mount({ numRows: 1000, dataMap: {}, onFetchData });
+            act(() => { vi.advanceTimersByTime(150); });
+            await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+            act(() => { vi.advanceTimersByTime(150); });
+            await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+            expect(onFetchData).toHaveBeenCalledTimes(2);
+
+            rerender(
+                <div style={{ height: 400, width: 800 }}>
+                    <VirtualTable numRows={1000} columns={cols} dataMap={{ ID: [] }} onFetchData={onFetchData} />
+                </div>
+            );
+            act(() => { vi.advanceTimersByTime(150); });
+            expect(onFetchData).toHaveBeenCalledTimes(2);
+        });
+
+        it('does not let a stale failure clear a newer request for the same range', async () => {
+            const resolvers: Array<(success: boolean) => void> = [];
+            const onFetchData = vi.fn(() => new Promise<boolean>(resolve => resolvers.push(resolve)));
+            const { rerender } = mount({ numRows: 1000, dataMap: {}, onFetchData });
+            act(() => { vi.advanceTimersByTime(150); });
+            expect(onFetchData).toHaveBeenCalledTimes(1);
+
+            const ui = (dataMap: Record<string, number[]>) => (
+                <div style={{ height: 400, width: 800 }}>
+                    <VirtualTable numRows={1000} columns={cols} dataMap={dataMap} onFetchData={onFetchData} />
+                </div>
+            );
+            rerender(ui({}));
+            act(() => { vi.advanceTimersByTime(150); });
+            expect(onFetchData).toHaveBeenCalledTimes(2);
+
+            await act(async () => { resolvers[0](false); await Promise.resolve(); await Promise.resolve(); });
+            act(() => { vi.advanceTimersByTime(150); });
+            expect(onFetchData).toHaveBeenCalledTimes(2);
+
+            await act(async () => { resolvers[1](true); await Promise.resolve(); });
+        });
+
+        it('bounds chunk reads when sorted rows map to distant source rows', () => {
+            const onFetchData = vi.fn();
+            const values: Array<number | undefined> = Array.from({ length: 20000 }, (_, index) => index);
+            values[10000] = undefined;
+            values[19999] = undefined;
+            mount({
+                numRows: values.length,
+                columns: [cols[0]],
+                dataMap: { ID: values },
+                onFetchData,
+            });
+            fireEvent.click(screen.getByRole('button', { name: /ID/i }));
+            act(() => { vi.advanceTimersByTime(150); });
+            expect(onFetchData).toHaveBeenCalledWith(10000, 10999);
+        });
     });
 
     it('scrolls to an externally selected row below and above the viewport', () => {
@@ -220,5 +317,27 @@ describe('VirtualTable', () => {
         const after = scroller.scrollTop;
         rerender(ui(2));
         expect(scroller.scrollTop).toBeLessThan(after);
+    });
+
+    it('jumps to a distant source row by its 1-based row number', () => {
+        mount({ numRows: 600000, columns: [cols[0]], dataMap: {}, selectedRow: 0 });
+        fireEvent.change(screen.getByLabelText('Go to row'), { target: { value: '550001' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Go' }));
+        expect(rows().some(row => within(row).getAllByRole('cell')[0].textContent === '550001')).toBe(true);
+    });
+
+    it('reports when a requested source row is hidden by the current search', () => {
+        mount();
+        fireEvent.change(screen.getByLabelText('Search table'), { target: { value: 'n0' } });
+        fireEvent.change(screen.getByLabelText('Go to row'), { target: { value: '2' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Go' }));
+        expect(screen.getByRole('alert')).toHaveTextContent('Row 2 is not visible');
+    });
+
+    it('scrolls to a selected row beyond the native scroll-height limit', () => {
+        const { container } = mount({ numRows: 600000, dataMap: {}, selectedRow: 599999 });
+        const scroller = container.querySelector('.overflow-auto') as HTMLElement;
+        expect(scroller.scrollTop).toBeLessThan(1_000_000);
+        expect(within(rows()[rows().length - 1]).getAllByRole('cell')[0]).toHaveTextContent('600000');
     });
 });

@@ -292,14 +292,18 @@ function App() {
 
     // Handle reading part of table data
     const handleFetchTableData = useCallback(async (startRow: number, endRow: number) => {
-        if (!tableInfo) return;
+        if (!tableInfo || tableInfo.numRows <= 0) return false;
+
+        const boundedStart = Math.max(0, Math.trunc(startRow));
+        const boundedEnd = Math.min(tableInfo.numRows - 1, Math.trunc(endRow));
+        if (boundedStart > boundedEnd) return false;
         
         try {
             // Ask the worker for just this slice of data
             // Expecting the worker to return an object like: { COL1: Float32Array, COL2: Int32Array }
             // Route to the correct worker!
             const worker = activeDataType === 'fits' ? fitsWorker : voWorker;
-            const chunk = await worker.readTableChunk(startRow, endRow);
+            const chunk = await worker.readTableChunk(boundedStart, boundedEnd);
             
             setTableData(prevData => {
                 const newData = { ...prevData };
@@ -314,14 +318,16 @@ function App() {
                     const columnChunk = chunk[col.name];
                     if (columnChunk) {
                         for (let i = 0; i < columnChunk.length; i++) {
-                            newData[col.name][startRow + i] = columnChunk[i];
+                            newData[col.name][boundedStart + i] = columnChunk[i];
                         }
                     }
                 });
                 return newData;
             });
+            return true;
         } catch (err) {
             console.error("Failed to fetch table chunk:", err);
+            return false;
         }
     }, [tableInfo, activeDataType, fitsWorker, voWorker]);
 
@@ -330,7 +336,7 @@ function App() {
         // If we have table info, but tableData is completely empty, fetch the first 100 rows!
         if (tableInfo && tableInfo.numRows > 0 && Object.keys(tableData).length === 0) {
             const initialFetchSize = Math.min(100, tableInfo.numRows);
-            handleFetchTableData(0, initialFetchSize);
+            handleFetchTableData(0, initialFetchSize - 1);
         }
     }, [tableInfo, tableData, handleFetchTableData]);
 

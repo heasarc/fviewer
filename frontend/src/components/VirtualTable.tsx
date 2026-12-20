@@ -11,8 +11,12 @@
  *    missing chunks of data from the Web Worker asynchronously.
  */
 
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import type { UIEvent } from 'react';
+
+const MAX_SCROLL_WINDOW_HEIGHT = 1_000_000;
+const MAX_FETCH_CHUNK_ROWS = 1_000;
+const RECENTER_BUFFER_ROWS = 1_000;
 
 /**
  * Props for the VirtualTable component.
@@ -38,7 +42,7 @@ interface VirtualTableProps {
      * Callback fired when the user scrolls to a section of the table where data is missing.
      * Requests a specific chunk (e.g., rows 500 to 600) from the Web Worker.
      */
-    onFetchData?: (startRow: number, endRow: number) => void;
+    onFetchData?: (startRow: number, endRow: number) => void | Promise<boolean | void>;
     /** 
      * Callback fired when a user clicks a vector/VLA cell.
      * Passes the column name, row index, and the actual TypedArray data.
@@ -67,11 +71,15 @@ export const VirtualTable: React.FC<VirtualTableProps> = ({
 }) => {
     const scrollContainerRef = useRef<HTMLDivElement>(null);
     const [scrollTop, setScrollTop] = useState(0);
+    const [windowStartRow, setWindowStartRow] = useState(0);
+    const windowStartRowRef = useRef(0);
     const [containerHeight, setContainerHeight] = useState(400); 
 
     const [editingCell, setEditingCell] = useState<{ row: number, colName: string } | null>(null);
     const [editValue, setEditValue] = useState<string>('');
     const [searchQuery, setSearchQuery] = useState('');
+    const [goToRowInput, setGoToRowInput] = useState('');
+    const [goToRowError, setGoToRowError] = useState('');
     const [sortColumn, setSortColumn] = useState<string | null>(null);
     const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
     const [hiddenColumns, setHiddenColumns] = useState<Record<string, boolean>>({});
@@ -79,7 +87,11 @@ export const VirtualTable: React.FC<VirtualTableProps> = ({
 
     // Tracks requested chunk ranges (e.g., "0-50") to prevent spamming the Web Worker
     // with duplicate requests while waiting for the WASM thread to respond.
-    const requestedChunks = useRef<Set<string>>(new Set());
+    const requestedChunks = useRef<Map<string, number>>(new Map());
+    const nextChunkRequestId = useRef(0);
+    const failedChunkRetries = useRef<Map<string, number>>(new Map());
+    const previousSelectedRow = useRef<number | null | undefined>(undefined);
+    const [fetchRetryRevision, setFetchRetryRevision] = useState(0);
 
     // --- Column Resizing State ---
     const [colWidths, setColWidths] = useState<Record<number, number>>({});
@@ -103,6 +115,8 @@ export const VirtualTable: React.FC<VirtualTableProps> = ({
 
     const filteredRowIndexes = useMemo(() => {
         const query = searchQuery.trim().toLowerCase();
+        if (!query && !sortColumn) return null;
+
         let rows = Array.from({ length: numRows }, (_, index) => index);
 
         if (query) {
@@ -132,15 +146,87 @@ export const VirtualTable: React.FC<VirtualTableProps> = ({
         return rows;
     }, [dataMap, numRows, searchQuery, sortColumn, sortDirection, visibleColumns]);
 
+    const displayRowCount = filteredRowIndexes?.length ?? numRows;
+    const getSourceRow = useCallback((displayIndex: number) => (
+        filteredRowIndexes ? filteredRowIndexes[displayIndex] : displayIndex
+    ), [filteredRowIndexes]);
+
+    const maxWindowRows = Math.max(1, Math.floor(MAX_SCROLL_WINDOW_HEIGHT / rowHeight));
+    const windowRowCount = Math.min(displayRowCount, maxWindowRows);
+    const maxWindowStart = Math.max(0, displayRowCount - windowRowCount);
+    const activeWindowStart = Math.min(windowStartRow, maxWindowStart);
+    const totalHeight = windowRowCount * rowHeight;
+
     // --- Virtualization Math ---
-    // Calculate exactly which indices to render based on the scroll position.
     const visibleRowCount = Math.ceil(containerHeight / rowHeight) + 10;
-    const totalHeight = filteredRowIndexes.length * rowHeight;
-    const startIndex = Math.max(0, Math.floor(scrollTop / rowHeight) - 4);
-    const endIndex = Math.min(filteredRowIndexes.length - 1, startIndex + visibleRowCount);
+    const localStartIndex = Math.max(
+        0,
+        Math.min(
+            Math.max(0, windowRowCount - 1),
+            Math.floor(Math.min(scrollTop, totalHeight) / rowHeight) - 4
+        )
+    );
+    const localEndIndex = Math.min(windowRowCount - 1, localStartIndex + visibleRowCount);
+    const displayStartIndex = activeWindowStart + localStartIndex;
+    const displayEndIndex = Math.min(displayRowCount - 1, activeWindowStart + localEndIndex);
 
     const rowNumWidth = 60;
     const totalWidth = rowNumWidth + visibleColumns.reduce((sum, _, idx) => sum + getColWidth(idx), 0);
+
+    const updateScrollWindow = useCallback((nextWindowStart: number, nextScrollTop: number) => {
+        windowStartRowRef.current = nextWindowStart;
+        setWindowStartRow(nextWindowStart);
+        if (scrollContainerRef.current) {
+            scrollContainerRef.current.scrollTop = nextScrollTop;
+            setScrollTop(scrollContainerRef.current.scrollTop);
+        } else {
+            setScrollTop(nextScrollTop);
+        }
+    }, []);
+    const resetScrollWindow = useCallback(() => updateScrollWindow(0, 0), [updateScrollWindow]);
+
+    const handleGoToRow = (event: React.SubmitEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        const rowNumber = Number(goToRowInput);
+        if (!Number.isInteger(rowNumber) || rowNumber < 1 || rowNumber > numRows) {
+            setGoToRowError(`Enter a row number from 1 to ${numRows}.`);
+            return;
+        }
+
+        const sourceRow = rowNumber - 1;
+        const displayIndex = filteredRowIndexes?.indexOf(sourceRow) ?? sourceRow;
+        if (displayIndex < 0) {
+            setGoToRowError(`Row ${rowNumber} is not visible in the current search results.`);
+            return;
+        }
+
+        const nextWindowStart = Math.max(
+            0,
+            Math.min(maxWindowStart, displayIndex - 2)
+        );
+        const nextScrollTop = Math.max(
+            0,
+            (displayIndex - nextWindowStart - 2) * rowHeight
+        );
+        setGoToRowError('');
+        updateScrollWindow(nextWindowStart, nextScrollTop);
+    };
+
+    useEffect(() => {
+        requestedChunks.current.clear();
+        failedChunkRetries.current.clear();
+    }, [numRows, columns]);
+
+    useEffect(() => {
+        if (Object.keys(dataMap).length === 0) {
+            requestedChunks.current.clear();
+            failedChunkRetries.current.clear();
+        }
+    }, [dataMap]);
+
+    useEffect(() => {
+        windowStartRowRef.current = activeWindowStart;
+    }, [activeWindowStart]);
 
     // --- Lazy Load Trigger ---
     // Monitors the currently visible view (plus a 50-row buffer). If the `dataMap` 
@@ -148,55 +234,126 @@ export const VirtualTable: React.FC<VirtualTableProps> = ({
     useEffect(() => {
         if (!onFetchData || visibleColumns.length === 0) return;
 
-        const fetchStart = Math.max(0, startIndex - 50);
-        const fetchEnd = Math.min(numRows - 1, endIndex + 50);
+        const fetchDisplayStart = Math.max(activeWindowStart, displayStartIndex - 50);
+        const fetchDisplayEnd = Math.min(displayRowCount - 1, displayEndIndex + 50);
 
-        const testCol = visibleColumns[0].name; 
+        const testCol = visibleColumns[0].name;
         let needsFetch = false;
-        
-        for (let i = fetchStart; i <= fetchEnd; i++) {
-            if (dataMap[testCol]?.[i] === undefined) {
+
+        let fetchStart = -1;
+        for (let displayIndex = fetchDisplayStart; displayIndex <= fetchDisplayEnd; displayIndex++) {
+            const sourceRow = getSourceRow(displayIndex);
+            if (dataMap[testCol]?.[sourceRow] === undefined) {
                 needsFetch = true;
-                break;
+                if (fetchStart < 0) fetchStart = sourceRow;
             }
         }
 
-        // Create a unique key for this chunk
+        if (!needsFetch) return;
+
+        const fetchEnd = Math.min(numRows - 1, fetchStart + MAX_FETCH_CHUNK_ROWS - 1);
         const chunkKey = `${fetchStart}-${fetchEnd}`;
 
-        // Only fetch if we need to AND we haven't already asked for this exact chunk
-        if (needsFetch && !requestedChunks.current.has(chunkKey)) {
-            requestedChunks.current.add(chunkKey); // Mark as requested
+        if ((failedChunkRetries.current.get(chunkKey) ?? 0) >= 2) return;
+        if (requestedChunks.current.has(chunkKey)) return;
+        const requestId = ++nextChunkRequestId.current;
+        requestedChunks.current.set(chunkKey, requestId);
 
-            // Debounce the request slightly to avoid triggering hundreds of tiny 
-            // requests if the user grabs the scrollbar and drags it rapidly to the bottom.
-            const timer = setTimeout(() => {
-                onFetchData(fetchStart, fetchEnd);
-            }, 100);
-            return () => clearTimeout(timer);
+        const retryChunk = (error?: unknown) => {
+            if (requestedChunks.current.get(chunkKey) !== requestId) return;
+            requestedChunks.current.delete(chunkKey);
+            const retries = failedChunkRetries.current.get(chunkKey) ?? 0;
+            if (retries < 1) {
+                failedChunkRetries.current.set(chunkKey, retries + 1);
+                setFetchRetryRevision(revision => revision + 1);
+            } else {
+                failedChunkRetries.current.set(chunkKey, retries + 1);
+            }
+            if (error !== undefined) console.error('Failed to fetch table chunk:', error);
+        };
+
+        const timer = setTimeout(() => {
+            try {
+                const request = onFetchData(fetchStart, fetchEnd);
+                if (request && typeof request.then === 'function') {
+                    request.then(
+                        success => {
+                            if (requestedChunks.current.get(chunkKey) !== requestId) return;
+                            if (success === false) retryChunk();
+                            else failedChunkRetries.current.delete(chunkKey);
+                        },
+                        error => retryChunk(error)
+                    );
+                }
+            } catch (error) {
+                retryChunk(error);
+            }
+        }, 100);
+        return () => clearTimeout(timer);
+    }, [activeWindowStart, displayStartIndex, displayEndIndex, displayRowCount, visibleColumns, dataMap, numRows, onFetchData, getSourceRow, fetchRetryRevision]);
+
+    const handleScroll = (event: UIEvent<HTMLDivElement>) => {
+        const container = event.currentTarget;
+        const physicalScrollTop = container.scrollTop;
+        const localRow = Math.floor(physicalScrollTop / rowHeight);
+        const currentDisplayRow = Math.min(
+            displayRowCount - 1,
+            windowStartRowRef.current + localRow
+        );
+        const bufferRows = Math.min(RECENTER_BUFFER_ROWS, Math.floor(windowRowCount / 4));
+        const nearWindowStart = localRow < bufferRows && windowStartRowRef.current > 0;
+        const nearWindowEnd = localRow >= windowRowCount - visibleRowCount - bufferRows
+            && windowStartRowRef.current < maxWindowStart;
+
+        if (nearWindowStart || nearWindowEnd) {
+            const nextWindowStart = Math.max(
+                0,
+                Math.min(maxWindowStart, currentDisplayRow - Math.floor(windowRowCount / 2))
+            );
+            const rowOffset = physicalScrollTop % rowHeight;
+            const nextScrollTop = (currentDisplayRow - nextWindowStart) * rowHeight + rowOffset;
+            updateScrollWindow(nextWindowStart, nextScrollTop);
+            return;
         }
-    }, [startIndex, endIndex, visibleColumns, dataMap, numRows, onFetchData]);
+
+        setScrollTop(physicalScrollTop);
+    };
 
     // Auto-scroll when selection changes from outside (e.g., clicking the Image overlay)
     useEffect(() => {
+        if (previousSelectedRow.current === selectedRow) return;
+        previousSelectedRow.current = selectedRow;
         if (selectedRow === undefined || selectedRow === null || !scrollContainerRef.current) return;
-        
+
+        const selectedDisplayIndex = filteredRowIndexes
+            ? filteredRowIndexes.indexOf(selectedRow)
+            : selectedRow;
+        if (selectedDisplayIndex < 0 || selectedDisplayIndex >= displayRowCount) return;
+
+        let nextWindowStart = activeWindowStart;
+        if (selectedDisplayIndex < activeWindowStart || selectedDisplayIndex >= activeWindowStart + windowRowCount) {
+            nextWindowStart = Math.max(
+                0,
+                Math.min(maxWindowStart, selectedDisplayIndex - Math.floor(windowRowCount / 2))
+            );
+        }
+
         const container = scrollContainerRef.current;
-        const targetScrollTop = selectedRow * rowHeight;
+        const targetScrollTop = (selectedDisplayIndex - nextWindowStart) * rowHeight;
         const currentScrollTop = container.scrollTop;
-        const containerHeight = container.clientHeight;
+        const viewportHeight = container.clientHeight || containerHeight;
+        let nextScrollTop = currentScrollTop;
 
         // If the row is above the current viewport
-        if (targetScrollTop < currentScrollTop) {
-            // Scroll up so it is at the top
-            container.scrollTop = targetScrollTop - (rowHeight * 2); // 2 row buffer
+        if (targetScrollTop < currentScrollTop || nextWindowStart !== activeWindowStart) {
+            nextScrollTop = targetScrollTop - (rowHeight * 2);
         } 
         // If the row is below the current viewport
-        else if (targetScrollTop + rowHeight > currentScrollTop + containerHeight) {
-            // Scroll down so it is in the middle of the screen
-            container.scrollTop = targetScrollTop - (containerHeight / 2) + (rowHeight / 2);
+        else if (targetScrollTop + rowHeight > currentScrollTop + viewportHeight) {
+            nextScrollTop = targetScrollTop - (viewportHeight / 2) + (rowHeight / 2);
         }
-    }, [selectedRow, rowHeight]);
+        updateScrollWindow(nextWindowStart, Math.max(0, nextScrollTop));
+    }, [selectedRow, rowHeight, filteredRowIndexes, displayRowCount, activeWindowStart, windowRowCount, maxWindowStart, totalHeight, containerHeight, updateScrollWindow]);
 
     // --- Handlers ---
     const handleDoubleClick = (row: number, colName: string, currentValue: any) => {
@@ -245,9 +402,8 @@ export const VirtualTable: React.FC<VirtualTableProps> = ({
     // --- Render Visible Rows ---
     const visibleRows = useMemo(() => {
         const rows = [];
-        const visibleRowIndices = filteredRowIndexes.slice(startIndex, endIndex + 1);
-        for (let displayIndex = 0; displayIndex < visibleRowIndices.length; displayIndex++) {
-            const rowIndex = visibleRowIndices[displayIndex];
+        for (let displayIndex = displayStartIndex; displayIndex <= displayEndIndex; displayIndex++) {
+            const rowIndex = getSourceRow(displayIndex);
             const isSelected = selectedRow === rowIndex;
             rows.push(
                 <div 
@@ -256,7 +412,7 @@ export const VirtualTable: React.FC<VirtualTableProps> = ({
                     className="d-flex position-absolute start-0 border-bottom"
                     onClick={() => onRowClick && onRowClick(rowIndex)}
                     style={{ 
-                        top: (startIndex + displayIndex) * rowHeight, width: totalWidth, height: rowHeight,
+                        top: (displayIndex - activeWindowStart) * rowHeight, width: totalWidth, height: rowHeight,
                         // Tint the background green if selected
                         backgroundColor: isSelected ? 'rgba(0, 255, 0, 0.15)' : (displayIndex % 2 === 0 ? 'var(--fv-bg)' : 'var(--fv-panel)'),
                         // Add a thick green border to the left edge if selected
@@ -361,9 +517,10 @@ export const VirtualTable: React.FC<VirtualTableProps> = ({
             );
         }
         return rows;
-    }, [startIndex, endIndex, visibleColumns, dataMap, rowHeight, totalWidth, editingCell, editValue, selectedRow, filteredRowIndexes]);
+    }, [displayStartIndex, displayEndIndex, activeWindowStart, visibleColumns, dataMap, rowHeight, totalWidth, editingCell, editValue, selectedRow, getSourceRow]);
 
     const toggleSort = (colName: string) => {
+        resetScrollWindow();
         if (sortColumn !== colName) {
             setSortColumn(colName);
             setSortDirection('asc');
@@ -402,11 +559,38 @@ export const VirtualTable: React.FC<VirtualTableProps> = ({
                         aria-label="Search table"
                         className="form-control"
                         value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
+                        onChange={(e) => {
+                            resetScrollWindow();
+                            setSearchQuery(e.target.value);
+                        }}
                         placeholder="Search"
                         style={{ backgroundColor: 'var(--fv-bg)', color: 'var(--fv-text-bright)', borderColor: 'var(--fv-border)', borderLeft: 'none' }}
                     />
                 </div>
+                <form onSubmit={handleGoToRow}>
+                    <div className="input-group input-group-sm" style={{ width: 180 }}>
+                        <span
+                            className="input-group-text"
+                            style={{ backgroundColor: 'var(--fv-panel-hover)', color: 'var(--fv-text)', borderColor: 'var(--fv-border)' }}
+                        >
+                            Row
+                        </span>
+                        <input
+                            type="number"
+                            min={1}
+                            max={numRows}
+                            aria-label="Go to row"
+                            className="form-control"
+                            value={goToRowInput}
+                            onChange={(event) => {
+                                setGoToRowInput(event.target.value);
+                                setGoToRowError('');
+                            }}
+                        />
+                        <button type="submit" className="btn btn-outline-secondary">Go</button>
+                    </div>
+                    {goToRowError && <div role="alert" className="small text-danger">{goToRowError}</div>}
+                </form>
                 <div className="position-relative">
                     <button
                         className="btn btn-sm btn-outline-secondary"
@@ -461,7 +645,7 @@ export const VirtualTable: React.FC<VirtualTableProps> = ({
             <div 
                 ref={scrollContainerRef}
                 className="w-100 h-100 overflow-auto position-relative"
-                onScroll={(e: UIEvent<HTMLDivElement>) => setScrollTop(e.currentTarget.scrollTop)} 
+                onScroll={handleScroll}
                 style={{ backgroundColor: 'var(--fv-bg)' }}
             >
                 {/* Sticky Header Row */}

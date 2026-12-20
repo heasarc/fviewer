@@ -50,6 +50,7 @@ When viewing an image, FViewer uses your computer's graphics hardware to keep th
 If you select a table HDU, or load a catalog (like a VOTable), it opens in the center workspace.
 
 *   **Massive Catalogs:** You can smoothly scroll through catalogs with hundreds of thousands of rows. The viewer only loads what you are looking at, so your browser won't freeze.
+*   **Go to Row:** Enter a 1-based FITS row number to jump directly to it, including rows beyond the browser's native scroll range. If a search is active, the row must appear in the current results.
 *   **Nested Arrays:** Sometimes, a single cell in a FITS table contains an entire list of numbers (an array or vector). Instead of cluttering the screen with a massive wall of text, FViewer displays an interactive button in that cell. Click it to open a quick popup window where you can scroll through and inspect the nested data.
 
 !!! tip

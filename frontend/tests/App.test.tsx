@@ -215,7 +215,7 @@ describe('App', () => {
         ctx.fitsWorker.readTableChunk.mockResolvedValue({ A: [1, 2, 3] });
         render(<FViewerContext.Provider value={ctx}><App /></FViewerContext.Provider>);
         await waitFor(() => expect(ctx.setTableInfo).toHaveBeenCalledWith(tableInfo));
-        await waitFor(() => expect(ctx.fitsWorker.readTableChunk).toHaveBeenCalledWith(0, 3));
+        await waitFor(() => expect(ctx.fitsWorker.readTableChunk).toHaveBeenCalledWith(0, 2));
         await waitFor(() => expect(tableProps.current.dataMap.A?.[2]).toBe(3));
         expect(screen.getByText(/3 Rows \| 1 Cols/)).toBeTruthy();
     });
@@ -236,7 +236,7 @@ describe('App', () => {
         });
         ctx.voWorker.readTableChunk.mockResolvedValue({ A: [7, 8, 9] });
         render(<FViewerContext.Provider value={ctx}><App /></FViewerContext.Provider>);
-        await waitFor(() => expect(ctx.voWorker.readTableChunk).toHaveBeenCalledWith(0, 3));
+        await waitFor(() => expect(ctx.voWorker.readTableChunk).toHaveBeenCalledWith(0, 2));
         expect(ctx.fitsWorker.moveToHDU).not.toHaveBeenCalled();
         expect(tableProps.current.isReadOnly).toBe(true);
         // edits ignored for votable
