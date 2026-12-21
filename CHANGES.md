@@ -1,4 +1,4 @@
-# dev
+# 0.5.2
   - Fix styling bug for the y-axis the plotter.
   - Fix the mismatch between plot and general color theme when switching.
   - Add toggle buttons for HDU explorer and plots under View in addition to their icons in the workspace.
